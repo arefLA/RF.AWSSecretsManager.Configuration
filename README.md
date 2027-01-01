@@ -401,6 +401,8 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 
 ### Behavior Summary (V1)
 
+> **Note:** This section describes the next release. `KeyPrefix` and throwing AWS errors as `InvalidOperationException` are not in the NuGet package yet.
+
 - Loads once at startup; **no polling or auto-refresh**.
 - Uses the **default AWS SDK credential chain** by default, or a custom `IAmazonSecretsManager` client when provided.
 - Secret is required. Each of these throws `InvalidOperationException` and fails startup:
@@ -432,6 +434,8 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 - Secret values are never logged.
 
 ### For AI assistants
+
+> **Note:** These notes describe the next release. `KeyPrefix` and throwing AWS errors as `InvalidOperationException` are not in the NuGet package yet.
 
 - Install: `dotnet add package RF.AWSSecretsManager.Configuration`. Namespace: `RF.AWSSecretsManager.Configuration`.
 - Register: `builder.Configuration.AddAWSSecretsManager("my/secret/name");`

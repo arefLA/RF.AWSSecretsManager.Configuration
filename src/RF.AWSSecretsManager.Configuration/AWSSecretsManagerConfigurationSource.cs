@@ -1,4 +1,3 @@
-using Amazon.Runtime;
 using Amazon.SecretsManager;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -195,16 +194,20 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
 
     private IAmazonSecretsManager CreateClient()
     {
+        IAmazonSecretsManager? client;
         try
         {
-            return _clientFactory!() ?? throw new InvalidOperationException("The AWS Secrets Manager client factory returned null.");
+            client = _clientFactory!();
         }
-        catch (Exception ex) when (ex is AmazonClientException or AmazonServiceException)
+        catch (Exception ex)
         {
+            // Every type: the SDK can also fail with non-AWS exceptions, for example on a broken local setup.
             throw new InvalidOperationException(
                 $"Failed to create an AWS Secrets Manager client for secret '{Options.GetMaskedSecretName(SecretName)}' ({ex.GetType().Name}). {AWSSecretsManagerConfigurationProvider.ClientSetupHint}",
                 ex);
         }
+
+        return client ?? throw new InvalidOperationException("The AWS Secrets Manager client factory returned null.");
     }
 }
 

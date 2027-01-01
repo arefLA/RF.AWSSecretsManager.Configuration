@@ -81,6 +81,29 @@ public class ErrorHintTests
     }
 
     [Fact]
+    public void Non_aws_error_while_creating_the_client_is_wrapped_with_a_hint()
+    {
+        // Arrange
+        var failure = new ArgumentException("broken profile");
+        var logger = new TestLogger();
+
+        // Act
+        var act = () => new AWSSecretsManagerConfigurationSource(
+            SecretName,
+            () => throw failure,
+            new AWSSecretsManagerOptions { MaskSecretNameInLogs = true },
+            logger,
+            new RecordingDelayStrategy());
+
+        // Assert
+        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        exception.Message.Should().Contain("Set the AWS region and credentials").And.NotContain(SecretName);
+        exception.InnerException.Should().BeSameAs(failure);
+        logger.Messages.Should().ContainSingle()
+            .Which.Should().Contain("(ArgumentException)").And.NotContain(SecretName);
+    }
+
+    [Fact]
     public void With_masking_off_a_failed_registration_logs_the_error_type_and_secret_name()
     {
         // Arrange

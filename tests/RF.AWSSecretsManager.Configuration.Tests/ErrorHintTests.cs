@@ -28,7 +28,7 @@ public class ErrorHintTests
         { Aws("SomethingNew"), "Check the error code and the inner exception" },
         { new AmazonServiceException("Unable to get IAM security credentials"), "Set or check the AWS credentials" },
         { new AmazonServiceException("boom") { StatusCode = HttpStatusCode.BadRequest }, "Check the error code" },
-        { new AmazonClientException("no credentials"), "Set the AWS region and credentials" },
+        { new AmazonClientException("no credentials"), "credentials of the client you supplied" },
         { new HttpRequestException("unreachable"), "network connection to AWS" },
         { new ObjectDisposedException("client"), "client that stays alive" },
         { new ResourceNotFoundException("boom"), "Check AWSSecretsManagerOptions.SecretName" },
@@ -121,6 +121,28 @@ public class ErrorHintTests
         act.Should().Throw<InvalidOperationException>();
         logger.Messages.Should().ContainSingle()
             .Which.Should().Contain("(AmazonClientException)").And.Contain(SecretName);
+    }
+
+    [Fact]
+    public void Client_error_from_a_package_owned_client_says_to_set_up_a_client()
+    {
+        // Arrange
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<GetSecretValueResponse>(new AmazonClientException("no credentials")));
+        var provider = new AWSSecretsManagerConfigurationProvider(new AWSSecretsManagerConfigurationSource(
+            SecretName,
+            () => client,
+            new AWSSecretsManagerOptions(),
+            logger: null,
+            new RecordingDelayStrategy()));
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>().WithMessage("*Set the AWS region and credentials*");
     }
 
     [Theory]
@@ -267,6 +289,29 @@ public class ErrorHintTests
 
         // Assert
         act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
+    }
+
+    [Theory]
+    [InlineData(" \r\n", "Store a text value in the secret.")]
+    [InlineData("{\"A\":hunter2}", "Correct the secret value at that position.")]
+    [InlineData("\u00A0{\"A\":\"hunter2\"}", "U+00A0, which JSON does not allow; remove it.")]
+    public void Bad_secret_text_logs_how_to_fix_it_without_the_value(string secretString, string expectedHint)
+    {
+        // Arrange
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new GetSecretValueResponse { SecretString = secretString }));
+        var logger = new TestLogger();
+        var provider = CreateProvider(client, logger);
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should().EndWith(expectedHint);
+        logger.Messages.Should().ContainSingle()
+            .Which.Should().EndWith(expectedHint).And.NotContain("hunter2").And.NotContain(SecretName);
     }
 
     [Fact]

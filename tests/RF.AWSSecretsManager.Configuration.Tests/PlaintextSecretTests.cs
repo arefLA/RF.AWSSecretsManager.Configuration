@@ -101,7 +101,7 @@ public class PlaintextSecretTests
         var exception = act.Should().Throw<InvalidOperationException>()
             .WithMessage("Cannot derive a configuration key*Set AWSSecretsManagerOptions.PlaintextKey to choose the key.").Which;
         var logged = logger.Messages.Should().ContainSingle().Which;
-        logged.Should().StartWith("Cannot derive a configuration key");
+        logged.Should().Be(exception.Message);
         logged.Should().NotContain("abc123");
 
         if (maskSecretName)

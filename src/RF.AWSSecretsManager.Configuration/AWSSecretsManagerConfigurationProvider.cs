@@ -75,6 +75,10 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     internal const string ClientSetupHint =
         $"Set the AWS region and credentials, or set {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.Client)} to a configured client.";
 
+    /// <summary>For an SDK error from a client that was supplied, so there is no client left to set.</summary>
+    private const string SuppliedClientHint =
+        "Check the AWS region and credentials of the client you supplied.";
+
     private const string DisposedClientHint =
         $"The client was already disposed: set {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.Client)} to a client that stays alive until the configuration is loaded.";
 
@@ -822,7 +826,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
                 var hint = ex switch
                 {
                     ObjectDisposedException => DisposedClientHint,
-                    AmazonClientException => ClientSetupHint,
+                    AmazonClientException => _suppliedClient is null ? ClientSetupHint : SuppliedClientHint,
                     _ => UnknownErrorHint
                 };
 

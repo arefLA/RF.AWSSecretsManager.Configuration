@@ -427,6 +427,7 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
   catch (InvalidOperationException ex) when (ex.InnerException is AmazonSecretsManagerException aws)
   {
       Console.WriteLine(aws.ErrorCode); // for example AccessDeniedException
+      throw; // the secret is required, so do not start without it
   }
   ```
 - Secret values are never logged.

@@ -8,8 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- A JSON secret with a broken `\u` escape outside arrays now fails with a clear, logged "does not contain valid
-  JSON" error that shows no secret text
+- A JSON secret with a broken `\u` escape outside arrays, or with an unpaired surrogate character typed directly
+  anywhere in the text, now fails with a clear, logged "does not contain valid JSON" error that shows no secret text
   ([#16](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/16)).
 
 ## [1.2.0] - 2026-11-24

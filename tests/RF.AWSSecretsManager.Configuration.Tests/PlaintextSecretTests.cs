@@ -172,7 +172,7 @@ public class PlaintextSecretTests
         // Assert
         act.Should().Throw<InvalidOperationException>();
         logger.Messages.Should().ContainSingle()
-            .Which.Should().Be("AWSSecretsManagerOptions.PlaintextKey 'A::B' is not a valid configuration key: it contains an empty ':' segment. Remove the extra ':' from the value set for secret 'my/secret'.");
+            .Which.Should().Be("AWSSecretsManagerOptions.PlaintextKey 'A::B' is not a valid configuration key: it contains an empty ':' segment. Remove the extra ':' from AWSSecretsManagerOptions.PlaintextKey in your code (used for secret 'my/secret').");
     }
 
     [Theory]
@@ -342,7 +342,7 @@ public class PlaintextSecretTests
 
         if (maskSecretName)
         {
-            logged.Should().Be("AWS Secrets Manager secret 'pro***rd' was not found (ResourceNotFoundException, error code none). Check AWSSecretsManagerOptions.SecretName and the AWS region and account of the client.");
+            logged.Should().Be("AWS Secrets Manager secret 'pro***rd' was not found (ResourceNotFoundException, error code none). Check AWSSecretsManagerOptions.SecretName and the AWS region and account of the client, and that the secret has a value.");
         }
         else
         {

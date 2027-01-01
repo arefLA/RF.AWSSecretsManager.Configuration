@@ -98,8 +98,9 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
         {
             Logger?.LogError(
                 options.MaskSecretNameInLogs ? null : ex,
-                "Failed to create an AWS Secrets Manager client for secret '{SecretName}'. {Hint}",
+                "Failed to create an AWS Secrets Manager client for secret '{SecretName}' ({ExceptionType}). {Hint}",
                 options.GetMaskedSecretName(secretName),
+                (ex.InnerException ?? ex).GetType().Name,
                 AWSSecretsManagerConfigurationProvider.ClientSetupHint);
 
             throw;

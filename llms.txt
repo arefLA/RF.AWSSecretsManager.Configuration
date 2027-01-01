@@ -23,6 +23,13 @@ builder.Configuration.AddAWSSecretsManager(options =>
 });
 ```
 
+Other options:
+
+- `Client`: your own `IAmazonSecretsManager`.
+- `Logger`, or `LoggerFactory` with `LoggerCategoryName`: logging, off by default.
+- `SecretNameMaskStyle`: how the name is masked.
+- `PlaintextKey`: the key for a plaintext secret.
+
 ## Plaintext secret
 
 ```csharp

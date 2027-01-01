@@ -56,7 +56,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     private const string StoreTextHint = "Store a text value in the secret.";
 
     private const string NotFoundHint =
-        $"Check {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.SecretName)} and the AWS region and account of the client.";
+        $"Check {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.SecretName)} and the AWS region and account of the client, and that the secret has a value.";
 
     private const string RetriesExhaustedHint =
         "Check the inner exception, the network connection and the AWS service status, then try again.";
@@ -634,15 +634,16 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         if (segments.Any(segment => segment.Length == 0))
         {
             _logger?.LogError(
-                "{OptionName} '{ConfiguredValue}' is not a valid configuration key: it contains an empty '{KeyDelimiter}' segment. Remove the extra '{ExtraDelimiter}' from the value set for secret '{SecretName}'.",
+                "{OptionName} '{ConfiguredValue}' is not a valid configuration key: it contains an empty '{KeyDelimiter}' segment. Remove the extra '{ExtraDelimiter}' from {OptionToChange} in your code (used for secret '{SecretName}').",
                 optionName,
                 configuredValue,
                 ConfigurationPath.KeyDelimiter,
                 ConfigurationPath.KeyDelimiter,
+                optionName,
                 _options.GetMaskedSecretName(_secretName));
 
             throw new InvalidOperationException(
-                $"{optionName} '{configuredValue}' is not a valid configuration key: it contains an empty '{ConfigurationPath.KeyDelimiter}' segment. Remove the extra '{ConfigurationPath.KeyDelimiter}' from the value set for secret '{_options.GetMaskedSecretName(_secretName)}'.");
+                $"{optionName} '{configuredValue}' is not a valid configuration key: it contains an empty '{ConfigurationPath.KeyDelimiter}' segment. Remove the extra '{ConfigurationPath.KeyDelimiter}' from {optionName} in your code (used for secret '{_options.GetMaskedSecretName(_secretName)}').");
         }
 
         return string.Join(ConfigurationPath.KeyDelimiter, segments);

@@ -76,7 +76,7 @@ public class ErrorHintTests
         exception.Message.Should().Contain("Set the AWS region and credentials").And.NotContain(SecretName);
         exception.InnerException.Should().BeSameAs(failure);
         logger.Messages.Should().ContainSingle()
-            .Which.Should().Contain("Set the AWS region and credentials").And.NotContain(SecretName);
+            .Which.Should().Contain("(AmazonClientException). Set the AWS region and credentials").And.NotContain(SecretName);
     }
 
     [Theory]

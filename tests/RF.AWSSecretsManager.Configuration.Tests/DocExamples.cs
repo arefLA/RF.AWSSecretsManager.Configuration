@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace RF.AWSSecretsManager.Configuration.Tests;
 
 /// <summary>
-/// The calls shown in the XML documentation examples. Never run: it is enough that they compile, so that an
-/// example cannot go stale without breaking the build. Keep in step with the <c>example</c> blocks in <c>src</c>.
+/// The calls shown in the XML documentation examples. Never run: it only checks that these copied calls compile.
+/// Nothing links them to the <c>example</c> blocks in <c>src</c>, so update both by hand.
 /// </summary>
 internal static class DocExamples
 {

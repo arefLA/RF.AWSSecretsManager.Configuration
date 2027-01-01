@@ -404,7 +404,7 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 - Loads once at startup; **no polling or auto-refresh**.
 - Uses the **default AWS SDK credential chain** by default, or a custom `IAmazonSecretsManager` client when provided.
 - Secret is required. Each of these throws `InvalidOperationException` and fails startup:
-  - The secret does not exist (`ResourceNotFoundException`).
+  - The secret does not exist or has no value (`ResourceNotFoundException`).
   - The secret is empty, contains only whitespace, or is a binary secret.
   - The secret starts with `{` or `[` but is not valid JSON. The message gives the line and byte position of the problem, except for an unpaired surrogate: a broken `\u` escape (such as `\ud800`) in a name or value outside arrays, or such a character typed directly anywhere in the text. It never includes any part of the secret.
   - `PlaintextKey` or `KeyPrefix` has an empty `:` segment (for example `A::B`).

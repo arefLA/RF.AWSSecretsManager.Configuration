@@ -79,6 +79,26 @@ public class ErrorHintTests
             .Which.Should().Contain("(AmazonClientException). Set the AWS region and credentials").And.NotContain(SecretName);
     }
 
+    [Fact]
+    public void With_masking_off_a_failed_registration_logs_the_error_type_and_secret_name()
+    {
+        // Arrange
+        var logger = new TestLogger();
+
+        // Act
+        var act = () => new AWSSecretsManagerConfigurationSource(
+            SecretName,
+            () => throw new AmazonClientException("no region"),
+            new AWSSecretsManagerOptions(),
+            logger,
+            new RecordingDelayStrategy());
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>();
+        logger.Messages.Should().ContainSingle()
+            .Which.Should().Contain("(AmazonClientException)").And.Contain(SecretName);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

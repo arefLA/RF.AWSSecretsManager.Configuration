@@ -141,7 +141,7 @@ public class SharedClientDisposalTests
             {
                 return (builder.Build(), attempt);
             }
-            catch (AmazonSecretsManagerException)
+            catch (InvalidOperationException ex) when (ex.InnerException is AmazonSecretsManagerException)
             {
             }
         }
@@ -316,7 +316,7 @@ public class SharedClientDisposalTests
         Action firstLoad = () => provider.Load();
 
         // Assert
-        firstLoad.Should().Throw<AmazonSecretsManagerException>();
+        firstLoad.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
         created.ShouldBeFullyAccountedFor(expectedLoads: 1);
 
         // Act: loading the same provider again works with a fresh client.
@@ -348,7 +348,7 @@ public class SharedClientDisposalTests
         }
         else
         {
-            act.Should().Throw<AmazonSecretsManagerException>().WithMessage("AWS said no");
+            act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>().WithMessage("AWS said no");
         }
 
         created.ShouldBeFullyAccountedFor(expectedLoads: 1);
@@ -407,16 +407,19 @@ public class SharedClientDisposalTests
         Action load = () => provider.Load();
 
         // Assert
-        load.Should().Throw<InvalidOperationException>().WithMessage("No RegionEndpoint or ServiceURL configured");
+        load.Should().Throw<InvalidOperationException>()
+            .WithMessage("Failed to create an AWS Secrets Manager client*")
+            .WithInnerException<InvalidOperationException>().WithMessage("No RegionEndpoint or ServiceURL configured");
 
-        // An Error. With masking on the exception object is left out of the log (it is rethrown, so nothing is
-        // lost), like the other load errors.
+        // An Error. With masking on the exception object is left out of the log (the caller still gets it,
+        // so nothing is lost), like the other load errors.
         var expectedName = maskSecretName ? "pro***rd" : "prod/myapp/db-password";
         var error = logger.Entries.Should().ContainSingle().Which;
         error.Level.Should().Be(LogLevel.Error);
         error.Message.Should().StartWith(
             $"Failed to create an AWS Secrets Manager client to load secret '{expectedName}' (InvalidOperationException).");
-        error.Message.Contains("No RegionEndpoint").Should().Be(!maskSecretName);
+        // The test logger appends the message of an attached exception, so this shows whether one was attached.
+        error.Message.Contains("client for secret").Should().Be(!maskSecretName);
     }
 
     [Fact]
@@ -627,7 +630,7 @@ public class SharedClientDisposalTests
         Action act = () => builder.Build();
 
         // Assert
-        act.Should().Throw<AmazonSecretsManagerException>();
+        act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
         supplied.DisposeCount.Should().Be(0);
     }
 

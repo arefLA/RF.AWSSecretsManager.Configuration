@@ -7,13 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** AWS and network errors are now thrown as `InvalidOperationException`, with the original error
+  as `InnerException`. Change `catch (AmazonSecretsManagerException ex)` to
+  `catch (InvalidOperationException ex) when (ex.InnerException is AmazonSecretsManagerException aws)`.
+- Every error message and error log entry says how to fix the problem.
+- Every public member has a code example in its documentation.
+
 ### Added
 - `KeyPrefix` option to put every key from a secret under one section, such as `Secrets:`
   ([#19](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/19)).
 
 ### Fixed
-- A JSON secret with a broken `\u` code (outside arrays), or with half of a two-part character (an "unpaired
-  surrogate") typed into it, now gives a clear, logged "does not contain valid JSON" error that shows no secret text
+- A JSON secret with a broken Unicode character now gives a clear "does not contain valid JSON" error
   ([#16](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/16)).
 
 ## [1.2.0] - 2026-11-24

@@ -7,6 +7,14 @@ namespace RF.AWSSecretsManager.Configuration;
 /// <summary>
 /// Represents an AWS Secrets Manager configuration source.
 /// </summary>
+/// <example>
+/// <code>
+/// var source = new AWSSecretsManagerConfigurationSource(
+///     "prod/myapp/settings", client, new AWSSecretsManagerOptions(), logger: null,
+///     new ThreadSleepDelayStrategy(), disposeClient: false);
+/// builder.Add(source);
+/// </code>
+/// </example>
 public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
 {
     /// <summary>
@@ -30,6 +38,13 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
     /// <c>AddAWSSecretsManager</c> extension methods never pass <c>true</c> for a client supplied by the caller,
     /// and use a separate client for every load when they create the clients themselves.
     /// </param>
+    /// <example>
+    /// <code>
+    /// var source = new AWSSecretsManagerConfigurationSource(
+    ///     "prod/myapp/settings", client, new AWSSecretsManagerOptions(), logger: null,
+    ///     new ThreadSleepDelayStrategy(), disposeClient: false);
+    /// </code>
+    /// </example>
     public AWSSecretsManagerConfigurationSource(
         string secretName,
         IAmazonSecretsManager client,
@@ -51,7 +66,7 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
     /// client of its own and disposes it when the load ends.
     /// </summary>
     /// <remarks>
-    /// One client is created here, so a missing region or missing credentials fail at registration. It is
+    /// One client is created here, so a missing region fails at registration. Missing credentials may only fail at load. It is
     /// exposed through <see cref="SecretsManagerClient"/> and is not used for loading: every load creates a
     /// client of its own from <paramref name="clientFactory"/> and disposes it when the load ends. Providers
     /// hold no client. One client shared by all providers and disposed by each would break any provider built
@@ -74,12 +89,31 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
         // clients are disposed when their load ends instead (see OwnsClients).
 
         // Last, so that no client is created (and left undisposed) when an argument is rejected.
-        SecretsManagerClient = CreateClient();
+        try
+        {
+            SecretsManagerClient = CreateClient();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Logger?.LogError(
+                options.MaskSecretNameInLogs ? null : ex,
+                "Failed to create an AWS Secrets Manager client for secret '{SecretName}' ({ExceptionType}). {Hint}",
+                options.GetMaskedSecretName(secretName),
+                AWSSecretsManagerConfigurationProvider.DescribeExceptionType(ex.InnerException ?? ex),
+                AWSSecretsManagerConfigurationProvider.ClientSetupHint);
+
+            throw;
+        }
     }
 
     /// <summary>
     /// Gets the name of the secret to read.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// var name = source.SecretName;
+    /// </code>
+    /// </example>
     public string SecretName { get; }
 
     /// <summary>
@@ -92,21 +126,41 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
     /// own) and never disposes it. The source is not disposable, so that one client lives as long as the
     /// source does.
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// var client = source.SecretsManagerClient;
+    /// </code>
+    /// </example>
     public IAmazonSecretsManager SecretsManagerClient { get; }
 
     /// <summary>
     /// Gets the logger to use, if any.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// var logger = source.Logger;
+    /// </code>
+    /// </example>
     public ILogger? Logger { get; }
 
     /// <summary>
     /// Gets the options controlling provider behavior.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// var keyPrefix = source.Options.KeyPrefix;
+    /// </code>
+    /// </example>
     public AWSSecretsManagerOptions Options { get; }
 
     /// <summary>
     /// Gets the delay strategy used for retry backoff.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// var delayStrategy = source.DelayStrategy;
+    /// </code>
+    /// </example>
     public IDelayStrategy DelayStrategy { get; }
 
     /// <summary>
@@ -122,6 +176,12 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
     internal bool OwnsClients => _clientFactory is not null;
 
     /// <inheritdoc />
+    /// <example>
+    /// <code>
+    /// var provider = source.Build(builder);
+    /// provider.Load();
+    /// </code>
+    /// </example>
     public IConfigurationProvider Build(IConfigurationBuilder builder)
     {
         return new AWSSecretsManagerConfigurationProvider(this);
@@ -133,6 +193,21 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
     internal IAmazonSecretsManager TakeClientForLoad() => CreateClient();
 
     private IAmazonSecretsManager CreateClient()
-        => _clientFactory!() ?? throw new InvalidOperationException("The AWS Secrets Manager client factory returned null.");
+    {
+        IAmazonSecretsManager? client;
+        try
+        {
+            client = _clientFactory!();
+        }
+        catch (Exception ex)
+        {
+            // Every type: the SDK can also fail with non-AWS exceptions, for example on a broken local setup.
+            throw new InvalidOperationException(
+                $"Failed to create an AWS Secrets Manager client for secret '{Options.GetMaskedSecretName(SecretName)}' ({ex.GetType().Name}). {AWSSecretsManagerConfigurationProvider.ClientSetupHint}",
+                ex);
+        }
+
+        return client ?? throw new InvalidOperationException("The AWS Secrets Manager client factory returned null.");
+    }
 }
 

@@ -65,18 +65,35 @@ string? keyPrefix = null;
 // Build configuration with appsettings.json and AWS Secrets Manager.
 // Everything is set on the options. The ILoggerFactory makes the provider log with a dedicated
 // category (DI-friendly). No client is set, so the default AWS SDK client is used.
-var configurationBuilder = new ConfigurationBuilder()
-    .AddJsonFile("appsettings.json", optional: true)
-    .AddAWSSecretsManager(options =>
-    {
-        options.SecretName = secretName;
-        options.MaskSecretNameInLogs = true;
-        options.LoggerFactory = loggerFactory;
-        options.LoggerCategoryName = "Sample.AwsSecrets";
-        options.KeyPrefix = keyPrefix;
-    });
+IConfiguration configuration;
+try
+{
+    var configurationBuilder = new ConfigurationBuilder()
+        .AddJsonFile("appsettings.json", optional: true)
+        .AddAWSSecretsManager(options =>
+        {
+            options.SecretName = secretName;
+            options.MaskSecretNameInLogs = true;
+            options.LoggerFactory = loggerFactory;
+            options.LoggerCategoryName = "Sample.AwsSecrets";
+            options.KeyPrefix = keyPrefix;
+        });
 
-var configuration = configurationBuilder.Build();
+    configuration = configurationBuilder.Build();
+}
+catch (InvalidOperationException ex)
+{
+    // Every load error lands here, and its message says how to fix the problem. For an AWS error, the original
+    // exception is ex.InnerException. Only its type is printed: its message can name the secret.
+    Console.WriteLine(ex.Message);
+    if (ex.InnerException is { } inner)
+    {
+        Console.WriteLine($"Inner exception: {inner.GetType().Name}");
+    }
+
+    Environment.ExitCode = 1;
+    return;
+}
 
 // Read a value from configuration. If your secret JSON contains a value like:
 // { "MySetting": "Some value" } then this will print "Some value".

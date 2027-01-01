@@ -1,0 +1,56 @@
+# RF.AWSSecretsManager.Configuration
+
+> A .NET configuration provider that loads AWS Secrets Manager secrets (JSON or plaintext) into `IConfiguration`, for `net8.0` and `net10.0`.
+
+Install: `dotnet add package RF.AWSSecretsManager.Configuration`
+
+Namespace: `RF.AWSSecretsManager.Configuration`
+
+This file describes version 2.0.0 or later. Until 2.0.0 is on NuGet, the install command gives 1.2.0, which has no `KeyPrefix` and does not throw AWS errors as `InvalidOperationException`.
+
+## Register
+
+```csharp
+builder.Configuration.AddAWSSecretsManager("prod/myapp/settings");
+```
+
+## All settings
+
+```csharp
+builder.Configuration.AddAWSSecretsManager(options =>
+{
+    options.SecretName = "prod/myapp/settings"; // required
+    options.KeyPrefix = "Secrets";              // keys become Secrets:...
+    options.MaskSecretNameInLogs = true;
+});
+```
+
+Other options:
+
+- `Client`: your own `IAmazonSecretsManager`.
+- `Logger`, or `LoggerFactory` with `LoggerCategoryName`: logging, off by default.
+- `SecretNameMaskStyle`: how the name is masked.
+- `PlaintextKey`: the key for a plaintext secret.
+
+## Plaintext secret
+
+```csharp
+builder.Configuration.AddAWSSecretsManager(options =>
+{
+    options.SecretName = "prod/myapp/db-password";
+    options.PlaintextKey = "ConnectionStrings:Default";
+});
+```
+
+## Rules
+
+- A secret starting with `{` or `[` is read as JSON and flattened with `:`. Anything else is one plaintext value.
+- JSON arrays are ignored. There is no automatic reload.
+- The app needs an AWS region, credentials and the `secretsmanager:GetSecretValue` permission.
+- Load errors are `InvalidOperationException`; the original AWS or network exception is its `InnerException`.
+
+## Links
+
+- [README](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/blob/main/README.md)
+- [Changelog](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/blob/main/CHANGELOG.md)
+- [NuGet](https://www.nuget.org/packages/RF.AWSSecretsManager.Configuration)

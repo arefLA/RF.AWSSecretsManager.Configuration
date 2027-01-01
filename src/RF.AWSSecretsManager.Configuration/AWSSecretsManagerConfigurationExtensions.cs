@@ -7,11 +7,21 @@ namespace RF.AWSSecretsManager.Configuration;
 /// <summary>
 /// Default logger category name used when creating a logger from <see cref="ILoggerFactory"/> and no category is specified.
 /// </summary>
+/// <example>
+/// <code>
+/// builder.AddAWSSecretsManager("prod/myapp/settings", loggerFactory, AWSSecretsManagerLoggerCategory.DefaultCategoryName);
+/// </code>
+/// </example>
 public static class AWSSecretsManagerLoggerCategory
 {
     /// <summary>
     /// Default category name for AWS Secrets Manager configuration provider log messages.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// var logger = loggerFactory.CreateLogger(AWSSecretsManagerLoggerCategory.DefaultCategoryName);
+    /// </code>
+    /// </example>
     public const string DefaultCategoryName = "RF.AWSSecretsManager.Configuration";
 }
 
@@ -23,6 +33,11 @@ public static class AWSSecretsManagerLoggerCategory
 /// point: every setting is a property of <see cref="AWSSecretsManagerOptions"/>. The other overloads are shortcuts
 /// that fill the same options from their parameters.
 /// </remarks>
+/// <example>
+/// <code>
+/// builder.AddAWSSecretsManager("prod/myapp/settings");
+/// </code>
+/// </example>
 public static class AWSSecretsManagerConfigurationExtensions
 {
     /// <summary>
@@ -47,6 +62,10 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// });
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
+    /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
         Action<AWSSecretsManagerOptions> configure)
@@ -66,6 +85,15 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// <param name="builder">The configuration builder.</param>
     /// <param name="secretName">The name of the secret.</param>
     /// <returns>The same <see cref="IConfigurationBuilder"/> instance.</returns>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager("prod/myapp/settings");
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
+    /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
         string secretName)
@@ -79,6 +107,15 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// <param name="secretName">The name of the secret.</param>
     /// <param name="logger">The logger to use.</param>
     /// <returns>The same <see cref="IConfigurationBuilder"/> instance.</returns>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager("prod/myapp/settings", logger);
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
+    /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
         string secretName,
@@ -96,6 +133,15 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// <param name="loggerFactory">The logger factory to create a logger from.</param>
     /// <returns>The same <see cref="IConfigurationBuilder"/> instance.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="loggerFactory"/> is <c>null</c>.</exception>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager("prod/myapp/settings", loggerFactory);
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
+    /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
         string secretName,
@@ -112,6 +158,15 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// <param name="loggerCategoryName">Category name for the logger. When <c>null</c> or whitespace, <see cref="AWSSecretsManagerLoggerCategory.DefaultCategoryName"/> is used.</param>
     /// <returns>The same <see cref="IConfigurationBuilder"/> instance.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="loggerFactory"/> is <c>null</c>.</exception>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager("prod/myapp/settings", loggerFactory, loggerCategoryName: "MyApp.Secrets");
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
+    /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
         string secretName,
@@ -134,6 +189,16 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// clients are created by the package, one per load, and disposed when the load ends.
     /// </param>
     /// <returns>The same <see cref="IConfigurationBuilder"/> instance.</returns>
+    /// <example>
+    /// <code>
+    /// var client = new AmazonSecretsManagerClient(RegionEndpoint.USEast1);
+    /// builder.AddAWSSecretsManager("prod/myapp/settings", client);
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
+    /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
         string secretName,
@@ -153,6 +218,16 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </param>
     /// <param name="logger">The logger to use, or <c>null</c> to disable logging.</param>
     /// <returns>The same <see cref="IConfigurationBuilder"/> instance.</returns>
+    /// <example>
+    /// <code>
+    /// var client = new AmazonSecretsManagerClient(RegionEndpoint.USEast1);
+    /// builder.AddAWSSecretsManager("prod/myapp/settings", client, logger);
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
+    /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
         string secretName,
@@ -175,6 +250,15 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// <exception cref="ArgumentException">
     /// <paramref name="secretName"/> is blank, or <paramref name="configure"/> set
     /// <see cref="AWSSecretsManagerOptions.SecretName"/> to a blank value.
+    /// </exception>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager("prod/myapp/settings", options => options.MaskSecretNameInLogs = true);
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -207,6 +291,19 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// <paramref name="secretName"/> is blank, or <paramref name="configure"/> set
     /// <see cref="AWSSecretsManagerOptions.SecretName"/> to a blank value.
     /// </exception>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(
+    ///     secretName: "prod/myapp/settings",
+    ///     client: client,
+    ///     configure: options => options.KeyPrefix = "Secrets",
+    ///     logger: logger);
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
+    /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
         string secretName,
@@ -218,7 +315,9 @@ public static class AWSSecretsManagerConfigurationExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         if (string.IsNullOrWhiteSpace(secretName))
-            throw new ArgumentException("Secret name must be provided.", nameof(secretName));
+            throw new ArgumentException(
+                $"Secret name must be provided: pass it as {nameof(secretName)}, for example \"prod/myapp/settings\".",
+                nameof(secretName));
 
         var options = new AWSSecretsManagerOptions
         {

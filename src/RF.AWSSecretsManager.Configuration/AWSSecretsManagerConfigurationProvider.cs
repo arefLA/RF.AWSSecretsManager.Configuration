@@ -10,6 +10,14 @@ namespace RF.AWSSecretsManager.Configuration;
 /// <summary>
 /// Configuration provider that loads configuration values from AWS Secrets Manager.
 /// </summary>
+/// <example>
+/// <code>
+/// // Usually created for you by AddAWSSecretsManager.
+/// var configuration = new ConfigurationBuilder()
+///     .AddAWSSecretsManager("prod/myapp/settings")
+///     .Build();
+/// </code>
+/// </example>
 public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvider, IDisposable
 {
     private const int DefaultMaxRetries = 3;
@@ -44,6 +52,35 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     /// <see cref="JsonDocument.Parse(string, JsonDocumentOptions)"/> applies when no depth is configured.
     /// </summary>
     private const int MaxJsonDepth = 64;
+
+    private const string StoreTextHint = "Store a text value in the secret.";
+
+    private const string NotFoundHint =
+        $"Check {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.SecretName)} and the AWS region and account of the client, and that the secret has a value.";
+
+    private const string RetriesExhaustedHint =
+        "Check the error code and the inner exception, the network connection, the AWS service status and whether AWS is limiting your requests, then try again.";
+
+    private const string UnknownErrorHint =
+        "Check the inner exception for details, and the network connection to AWS.";
+
+    /// <summary>For an SDK error with no answer from AWS, such as credentials that cannot be fetched.</summary>
+    private const string NoResponseHint =
+        "Set or check the AWS credentials, and check the network connection to AWS.";
+
+    /// <summary>For an error AWS answered with that has no more specific fix.</summary>
+    private const string RejectedRequestHint = "Check the error code and the inner exception for details.";
+
+    /// <summary>How to fix a client that cannot be created or used, for example with no region or credentials.</summary>
+    internal const string ClientSetupHint =
+        $"Set the AWS region and credentials, or set {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.Client)} to a configured client.";
+
+    /// <summary>For an SDK error from a client that was supplied, so there is no client left to set.</summary>
+    private const string SuppliedClientHint =
+        "Check the AWS region and credentials of the client you supplied.";
+
+    private const string DisposedClientHint =
+        $"The client was already disposed: set {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.Client)} to a client that stays alive until the configuration is loaded.";
 
     /// <summary>Logged in place of the AWS error code when the exception carries none.</summary>
     private const string NoErrorCode = "none";
@@ -88,6 +125,12 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     /// </para>
     /// </remarks>
     /// <param name="source">The configuration source.</param>
+    /// <example>
+    /// <code>
+    /// using var provider = new AWSSecretsManagerConfigurationProvider(source);
+    /// provider.Load();
+    /// </code>
+    /// </example>
     public AWSSecretsManagerConfigurationProvider(AWSSecretsManagerConfigurationSource source)
     {
         _secretName = source.SecretName;
@@ -107,6 +150,15 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     }
 
     /// <inheritdoc />
+    /// <example>
+    /// <code>
+    /// provider.Load();
+    /// provider.TryGet("Database:Password", out var password);
+    /// </code>
+    /// </example>
+    /// <exception cref="InvalidOperationException">
+    /// The secret cannot be loaded. The message says how to fix it; an AWS or network error is the inner exception.
+    /// </exception>
     public override void Load()
     {
         if (_takeClientForLoad is null)
@@ -128,9 +180,10 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
             // itself is left out and only its type is named.
             _logger?.LogError(
                 LoggableException(ex),
-                "Failed to create an AWS Secrets Manager client to load secret '{SecretName}' ({ExceptionType}).",
+                "Failed to create an AWS Secrets Manager client to load secret '{SecretName}' ({ExceptionType}). {Hint}",
                 _options.GetMaskedSecretName(_secretName),
-                ex.GetType().Name);
+                DescribeExceptionType(ex.InnerException ?? ex),
+                ClientSetupHint);
 
             throw;
         }
@@ -178,11 +231,12 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         if (string.IsNullOrEmpty(secretValue))
         {
             _logger?.LogError(
-                "AWS Secrets Manager secret '{SecretName}' does not contain a text secret. Binary secrets are not supported.",
-                _options.GetMaskedSecretName(_secretName));
+                "AWS Secrets Manager secret '{SecretName}' does not contain a text secret. Binary secrets are not supported. {Hint}",
+                _options.GetMaskedSecretName(_secretName),
+                StoreTextHint);
 
             throw new InvalidOperationException(
-                $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' does not contain a text secret. Binary secrets are not supported.");
+                $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' does not contain a text secret. Binary secrets are not supported. {StoreTextHint}");
         }
 
         var firstSignificantCharacter = FirstSignificantCharacter(secretValue);
@@ -190,11 +244,12 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         if (firstSignificantCharacter is null)
         {
             _logger?.LogError(
-                "AWS Secrets Manager secret '{SecretName}' is empty: it contains only whitespace.",
-                _options.GetMaskedSecretName(_secretName));
+                "AWS Secrets Manager secret '{SecretName}' is empty: it contains only whitespace. {Hint}",
+                _options.GetMaskedSecretName(_secretName),
+                StoreTextHint);
 
             throw new InvalidOperationException(
-                $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' is empty: it contains only whitespace.");
+                $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' is empty: it contains only whitespace. {StoreTextHint}");
         }
 
         if (!IsJsonStart(firstSignificantCharacter.Value))
@@ -241,17 +296,24 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
             {
                 // Saying "not valid JSON" here would be wrong and would send the reader looking for a typo.
                 _logger?.LogError(
-                    "AWS Secrets Manager secret '{SecretName}' contains JSON nested deeper than the supported {MaxJsonDepth} levels.",
+                    "AWS Secrets Manager secret '{SecretName}' contains JSON nested deeper than the supported {MaxJsonDepth} levels. Reduce the nesting in the secret value.",
                     _options.GetMaskedSecretName(_secretName),
                     MaxJsonDepth);
 
                 throw new InvalidOperationException(
-                    $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' contains JSON nested deeper than the supported {MaxJsonDepth} levels.");
+                    $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' contains JSON nested deeper than the supported {MaxJsonDepth} levels. Reduce the nesting in the secret value.");
             }
 
             var position = DescribeJsonErrorPosition(error);
 
-            var hint = JsonStartHint + DescribeLeadingCharacterProblem(secretValue);
+            var leadingCharacterProblem = DescribeLeadingCharacterProblem(secretValue);
+
+            // A leading character problem already says what to change.
+            var correction = leadingCharacterProblem.Length > 0 ? string.Empty
+                : position.Length == 0 ? " Correct the secret value."
+                : " Correct the secret value at that position.";
+
+            var hint = JsonStartHint + leadingCharacterProblem + correction;
 
             _logger?.LogError(
                 "Failed to parse JSON for AWS Secrets Manager secret '{SecretName}'{Position}.{Hint}",
@@ -579,13 +641,16 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         if (segments.Any(segment => segment.Length == 0))
         {
             _logger?.LogError(
-                "{OptionName} '{ConfiguredValue}' is not a valid configuration key: it contains an empty '{KeyDelimiter}' segment.",
+                "{OptionName} '{ConfiguredValue}' is not a valid configuration key: it contains an empty '{KeyDelimiter}' segment. Remove the extra '{ExtraDelimiter}' from {OptionToChange} in your code (used for secret '{SecretName}').",
                 optionName,
                 configuredValue,
-                ConfigurationPath.KeyDelimiter);
+                ConfigurationPath.KeyDelimiter,
+                ConfigurationPath.KeyDelimiter,
+                optionName,
+                _options.GetMaskedSecretName(_secretName));
 
             throw new InvalidOperationException(
-                $"{optionName} '{configuredValue}' is not a valid configuration key: it contains an empty '{ConfigurationPath.KeyDelimiter}' segment.");
+                $"{optionName} '{configuredValue}' is not a valid configuration key: it contains an empty '{ConfigurationPath.KeyDelimiter}' segment. Remove the extra '{ConfigurationPath.KeyDelimiter}' from {optionName} in your code (used for secret '{_options.GetMaskedSecretName(_secretName)}').");
         }
 
         return string.Join(ConfigurationPath.KeyDelimiter, segments);
@@ -647,6 +712,15 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         => _options.MaskSecretNameInLogs ? null : exception;
 
     /// <summary>
+    /// Names an exception's type and, when there is one, the type of its inner exception. Never the messages:
+    /// with masking on, this is all a log entry says about the cause.
+    /// </summary>
+    internal static string DescribeExceptionType(Exception exception)
+        => exception.InnerException is { } inner
+            ? $"{exception.GetType().Name}, caused by {inner.GetType().Name}"
+            : exception.GetType().Name;
+
+    /// <summary>
     /// Describes an AWS error for a log entry without using its message, which can name the secret:
     /// the exception type, the AWS error code, the HTTP status and request id when AWS supplied them, and the
     /// type of the inner exception when there is one.
@@ -697,12 +771,13 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
             {
                 _logger?.LogError(
                     LoggableException(ex),
-                    "AWS Secrets Manager secret '{SecretName}' was not found ({AwsError}).",
+                    "AWS Secrets Manager secret '{SecretName}' was not found ({AwsError}). {Hint}",
                     _options.GetMaskedSecretName(_secretName),
-                    DescribeAwsError(ex));
+                    DescribeAwsError(ex),
+                    NotFoundHint);
 
                 throw new InvalidOperationException(
-                    $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' was not found.",
+                    $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' was not found. {NotFoundHint}",
                     ex);
             }
             catch (AmazonServiceException ex) when (IsTransient(ex))
@@ -732,13 +807,41 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
             {
                 lastServiceException = ex;
 
+                var hint = DescribeFix(ex);
+
                 _logger?.LogError(
                     LoggableException(ex),
-                    "Error ({AwsError}) retrieving AWS Secrets Manager secret '{SecretName}'.",
+                    "Error ({AwsError}) retrieving AWS Secrets Manager secret '{SecretName}'. {Hint}",
                     DescribeAwsError(ex),
-                    _options.GetMaskedSecretName(_secretName));
+                    _options.GetMaskedSecretName(_secretName),
+                    hint);
 
-                throw;
+                throw new InvalidOperationException(
+                    $"Failed to retrieve AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' ({DescribeAwsError(ex)}). {hint}",
+                    ex);
+            }
+            catch (Exception ex)
+            {
+                // Not an error response from AWS: for example no credentials, or the network is unreachable.
+                var hint = ex switch
+                {
+                    ObjectDisposedException when _suppliedClient is not null => DisposedClientHint,
+                    AmazonClientException => _suppliedClient is null ? ClientSetupHint : SuppliedClientHint,
+                    _ => UnknownErrorHint
+                };
+
+                var errorType = DescribeExceptionType(ex);
+
+                _logger?.LogError(
+                    LoggableException(ex),
+                    "Error ({ExceptionType}) retrieving AWS Secrets Manager secret '{SecretName}'. {Hint}",
+                    errorType,
+                    _options.GetMaskedSecretName(_secretName),
+                    hint);
+
+                throw new InvalidOperationException(
+                    $"Failed to retrieve AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' ({ex.GetType().Name}). {hint}",
+                    ex);
             }
         }
 
@@ -747,18 +850,39 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         {
             _logger?.LogError(
                 LoggableException(lastServiceException),
-                "Failed to retrieve AWS Secrets Manager secret '{SecretName}' after {MaxRetries} attempts; last error: {AwsError}.",
+                "Failed to retrieve AWS Secrets Manager secret '{SecretName}' after {MaxRetries} attempts; last error: {AwsError}. {Hint}",
                 _options.GetMaskedSecretName(_secretName),
                 DefaultMaxRetries,
-                DescribeAwsError(lastServiceException));
+                DescribeAwsError(lastServiceException),
+                RetriesExhaustedHint);
 
             throw new InvalidOperationException(
-                $"Failed to retrieve AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' after {DefaultMaxRetries} attempts.",
+                $"Failed to retrieve AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' after {DefaultMaxRetries} attempts ({DescribeAwsError(lastServiceException)}). {RetriesExhaustedHint}",
                 lastServiceException);
         }
 
         return null;
     }
+
+    /// <summary>Says how to fix an AWS error that is not retried.</summary>
+    private static string DescribeFix(AmazonServiceException exception)
+        => exception switch
+        {
+            DecryptionFailureException =>
+                "Check that the KMS key of the secret is enabled and that you are allowed to use it.",
+            InvalidRequestException or InvalidParameterException =>
+                "Check the secret name, and that the secret is not scheduled for deletion.",
+            _ => exception.ErrorCode switch
+            {
+                "AccessDeniedException" =>
+                    "Allow secretsmanager:GetSecretValue on this secret, and kms:Decrypt if it uses a customer managed KMS key.",
+                "UnrecognizedClientException" or "InvalidSignatureException" or "InvalidClientTokenId"
+                    or "ExpiredTokenException" or "ExpiredToken" =>
+                    "Set or refresh the AWS credentials.",
+                _ when string.IsNullOrWhiteSpace(exception.ErrorCode) && exception.StatusCode == 0 => NoResponseHint,
+                _ => RejectedRequestHint
+            }
+        };
 
     private static bool IsTransient(AmazonServiceException exception)
     {
@@ -785,6 +909,11 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     }
 
     /// <inheritdoc />
+    /// <example>
+    /// <code>
+    /// provider.Dispose();
+    /// </code>
+    /// </example>
     public void Dispose()
     {
         // With package-owned clients there is nothing to do: every client is disposed when its load ends.

@@ -17,12 +17,22 @@ namespace RF.AWSSecretsManager.Configuration;
 /// <para>
 /// When no client is supplied, <see cref="Client"/> stays <c>null</c> and the package creates its own clients:
 /// each load of the secret uses one and disposes it when the load ends. One more client is created at
-/// registration, so that a missing region or missing credentials fail early; it is available from
+/// registration, so that a missing region fails early (missing credentials may only fail when the secret is
+/// loaded); it is available from
 /// <see cref="AWSSecretsManagerConfigurationSource.SecretsManagerClient"/>, is not used for loading and is
 /// never disposed by the package. If your code needs a client as well, prefer to create one yourself and set
 /// <see cref="Client"/>; a supplied client is used for every load and is never disposed by this package.
 /// </para>
 /// </remarks>
+/// <example>
+/// <code>
+/// builder.AddAWSSecretsManager(options =&gt;
+/// {
+///     options.SecretName = "prod/myapp/settings";
+///     options.KeyPrefix = "Secrets";
+/// });
+/// </code>
+/// </example>
 public sealed class AWSSecretsManagerOptions
 {
     /// <summary>
@@ -32,6 +42,11 @@ public sealed class AWSSecretsManagerOptions
     /// Overloads of <c>AddAWSSecretsManager</c> that take a <c>secretName</c> parameter set this for you. The
     /// configure delegate runs after the parameters are applied, so a value it sets here replaces the parameter.
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt; options.SecretName = "prod/myapp/settings");
+    /// </code>
+    /// </example>
     public string? SecretName { get; set; }
 
     /// <summary>
@@ -42,23 +57,60 @@ public sealed class AWSSecretsManagerOptions
     /// uses one client and disposes it when the load ends. A client you supply is used for every load and is
     /// never disposed by this package.
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt;
+    /// {
+    ///     options.SecretName = "prod/myapp/settings";
+    ///     options.Client = new AmazonSecretsManagerClient(RegionEndpoint.USEast1);
+    /// });
+    /// </code>
+    /// </example>
     public IAmazonSecretsManager? Client { get; set; }
 
     /// <summary>
     /// Gets or sets the logger to use. When <c>null</c>, <see cref="LoggerFactory"/> is used if set; otherwise
     /// logging is disabled.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt;
+    /// {
+    ///     options.SecretName = "prod/myapp/settings";
+    ///     options.Logger = logger;
+    /// });
+    /// </code>
+    /// </example>
     public ILogger? Logger { get; set; }
 
     /// <summary>
     /// Gets or sets the logger factory used to create a logger when <see cref="Logger"/> is <c>null</c>.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt;
+    /// {
+    ///     options.SecretName = "prod/myapp/settings";
+    ///     options.LoggerFactory = loggerFactory;
+    /// });
+    /// </code>
+    /// </example>
     public ILoggerFactory? LoggerFactory { get; set; }
 
     /// <summary>
     /// Gets or sets the category name used when a logger is created from <see cref="LoggerFactory"/>.
     /// When <c>null</c> or whitespace, <see cref="AWSSecretsManagerLoggerCategory.DefaultCategoryName"/> is used.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt;
+    /// {
+    ///     options.SecretName = "prod/myapp/settings";
+    ///     options.LoggerFactory = loggerFactory;
+    ///     options.LoggerCategoryName = "MyApp.Secrets";
+    /// });
+    /// </code>
+    /// </example>
     public string? LoggerCategoryName { get; set; }
 
     /// <summary>
@@ -67,17 +119,36 @@ public sealed class AWSSecretsManagerOptions
     /// <remarks>
     /// When <c>true</c>, the <see cref="SecretNameMaskStyle"/> is used to mask the secret name, and AWS
     /// exceptions are not passed to the logger (their messages can name the secret). Whether or not masking is
-    /// enabled, every AWS error log entry (not found, transient retry, retries exhausted, other errors) carries
+    /// enabled, every log entry for an error reply from AWS (not found, transient retry, retries exhausted, other errors) carries
     /// the exception type and AWS error code, plus the HTTP status and request id when AWS supplied them and
     /// the type (not the message) of the inner exception when there is one, so
-    /// the failure stays diagnosable without the exception. Exceptions thrown to the caller are not altered and
-    /// may still name the secret. The actual secret value is never logged regardless of this setting.
+    /// the failure stays diagnosable without the exception. Exceptions thrown to the caller keep the AWS
+    /// exception as their inner exception, which may still name the secret. The actual secret value is never logged regardless of this setting.
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt;
+    /// {
+    ///     options.SecretName = "prod/myapp/settings";
+    ///     options.MaskSecretNameInLogs = true;
+    /// });
+    /// </code>
+    /// </example>
     public bool MaskSecretNameInLogs { get; set; }
 
     /// <summary>
     /// Gets or sets the masking style used when <see cref="MaskSecretNameInLogs"/> is enabled.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt;
+    /// {
+    ///     options.SecretName = "prod/myapp/settings";
+    ///     options.MaskSecretNameInLogs = true;
+    ///     options.SecretNameMaskStyle = SecretNameMaskStyle.PrefixAndSuffix;
+    /// });
+    /// </code>
+    /// </example>
     public SecretNameMaskStyle SecretNameMaskStyle { get; set; } = SecretNameMaskStyle.PrefixAndSuffix;
 
     /// <summary>
@@ -119,6 +190,15 @@ public sealed class AWSSecretsManagerOptions
     /// passwords can begin with either character unless those characters are excluded.
     /// </para>
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt;
+    /// {
+    ///     options.SecretName = "prod/myapp/settings";
+    ///     options.PlaintextKey = "ConnectionStrings:Default";
+    /// });
+    /// </code>
+    /// </example>
     public string? PlaintextKey { get; set; }
 
     /// <summary>
@@ -138,6 +218,15 @@ public sealed class AWSSecretsManagerOptions
     /// <see cref="InvalidOperationException"/> when configuration is loaded.
     /// </para>
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// builder.AddAWSSecretsManager(options =&gt;
+    /// {
+    ///     options.SecretName = "prod/myapp/settings";
+    ///     options.KeyPrefix = "Secrets";
+    /// });
+    /// </code>
+    /// </example>
     public string? KeyPrefix { get; set; }
 
     /// <summary>
@@ -145,6 +234,12 @@ public sealed class AWSSecretsManagerOptions
     /// </summary>
     /// <param name="secretName">The secret name to mask.</param>
     /// <returns>The masked secret name if masking is enabled; otherwise the original secret name.</returns>
+    /// <example>
+    /// <code>
+    /// var options = new AWSSecretsManagerOptions { MaskSecretNameInLogs = true };
+    /// var masked = options.GetMaskedSecretName("my/secret/name"); // "my/***me"
+    /// </code>
+    /// </example>
     public string GetMaskedSecretName(string secretName)
     {
         if (!MaskSecretNameInLogs)
@@ -184,11 +279,21 @@ public sealed class AWSSecretsManagerOptions
 /// <summary>
 /// Defines how secret names are masked when written to logs.
 /// </summary>
+/// <example>
+/// <code>
+/// var options = new AWSSecretsManagerOptions { SecretNameMaskStyle = SecretNameMaskStyle.PrefixAndSuffix };
+/// </code>
+/// </example>
 public enum SecretNameMaskStyle
 {
     /// <summary>
     /// Masks the secret name by showing the first three and last two characters, with <c>***</c> in the middle.
     /// </summary>
+    /// <example>
+    /// <code>
+    /// var style = SecretNameMaskStyle.PrefixAndSuffix; // "my/secret/name" is logged as "my/***me"
+    /// </code>
+    /// </example>
     PrefixAndSuffix = 0
 }
 

@@ -9,8 +9,10 @@ It loads a secret from AWS Secrets Manager and exposes it as standard configurat
 Using the .NET CLI:
 
 ```bash
-dotnet add package RF.AWSSecretsManager.Configuration --version 1.2.0
+dotnet add package RF.AWSSecretsManager.Configuration --version 2.0.0
 ```
+
+`KeyPrefix` and throwing AWS errors as `InvalidOperationException` need version 2.0.0 or later. Until 2.0.0 is on NuGet, the newest version is 1.2.0, which has neither.
 
 **Supported target frameworks:** `net8.0` and `net10.0`.
 
@@ -49,7 +51,7 @@ Becomes configuration keys:
 - `ConnectionStrings:Default` → connection string
 - `MySetting` → `"Some value"`
 
-> **Note:** V1 intentionally **ignores JSON arrays**. They do not produce configuration keys and do not cause errors. See the roadmap below.
+> **Note:** JSON arrays are intentionally **ignored**. They do not produce configuration keys and do not cause errors. See the roadmap below.
 >
 > Secret JSON is parsed with **System.Text.Json** only; there is no dependency on Newtonsoft.Json. JSON nested deeper than 64 levels is rejected.
 
@@ -294,7 +296,7 @@ var configuration = new ConfigurationBuilder()
 
 > **Important:** Secret **values are never logged**, regardless of masking settings. Only the secret name (masked or unmasked) and error details are logged.
 
-With masking enabled, AWS error details in the log are reduced to the error type, the AWS error code, the HTTP status and the request id, because full AWS error messages can contain the secret name. Masking applies to **logs only**: an exception that reaches your own code (for example the startup error) is not changed and may still name the secret.
+With masking enabled, AWS error details in the log are reduced to the error type, the AWS error code, the HTTP status, the request id and the type of the underlying error (whichever exist), because full AWS error messages can contain the secret name. Masking applies to **logs only**: an exception that reaches your own code (for example the startup error) hides the name in its message, but its `InnerException` from AWS may still name the secret.
 
 #### 6. Logging with ILoggerFactory (DI-friendly)
 
@@ -382,7 +384,7 @@ To use a logger from the host once the app is running, the provider loads at sta
 
 #### Minimal IAM policy example
 
-Adjust the resource ARN to your own secret:
+Adjust the resource ARN to your own secret. A secret encrypted with your own (customer managed) KMS key also needs `kms:Decrypt` on that key.
 
 ```json
 {
@@ -399,23 +401,47 @@ Adjust the resource ARN to your own secret:
 }
 ```
 
-### Behavior Summary (V1)
+### Behavior Summary
 
 - Loads once at startup; **no polling or auto-refresh**.
 - Uses the **default AWS SDK credential chain** by default, or a custom `IAmazonSecretsManager` client when provided.
 - Secret is required. Each of these throws `InvalidOperationException` and fails startup:
-  - The secret does not exist (`ResourceNotFoundException`).
+  - The secret does not exist or has no value (`ResourceNotFoundException`).
   - The secret is empty, contains only whitespace, or is a binary secret.
   - The secret starts with `{` or `[` but is not valid JSON. The message gives the line and byte position of the problem, except for an unpaired surrogate: a broken `\u` escape (such as `\ud800`) in a name or value outside arrays, or such a character typed directly anywhere in the text. It never includes any part of the secret.
   - `PlaintextKey` or `KeyPrefix` has an empty `:` segment (for example `A::B`).
+- Every error message says how to fix the problem.
 - A secret that starts with `{` or `[` is read as JSON; anything else is loaded as **one plaintext key** (see [Secret Formats](#secret-formats)).
 - Arrays in the JSON are **ignored**, not projected into configuration keys.
 - Keys are loaded **as-is**, unless `KeyPrefix` is set.
-- Transient AWS errors (throttling, timeouts, 5xx, `InternalServiceErrorException`) are retried with **exponential backoff**:
+- Transient AWS error responses (throttling, HTTP 408 or 429, 5xx, `InternalServiceErrorException`) are retried with **exponential backoff**. A request that gets no response (a client timeout or a dropped connection) is not retried by this package; the AWS SDK's own retries still apply.
   - `MaxRetries = 3`, `BaseDelayMs = 1000` → delays of 1000 ms, 2000 ms between attempts.
   - Each failed attempt is logged as a warning, and an error is logged when all attempts have failed.
-- Other AWS errors (for example access denied) are logged and rethrown as they are.
+- Other errors (for example access denied, missing credentials, no region or a network failure) are logged and thrown as `InvalidOperationException`. The original exception is the `InnerException`. It is not always an `AmazonSecretsManagerException` (it can be another AWS SDK exception or a network exception such as `HttpRequestException`), so code that catches those types directly no longer matches:
+
+  ```csharp
+  using Amazon.SecretsManager;
+
+  try
+  {
+      builder.Configuration.AddAWSSecretsManager("my/secret/name");
+  }
+  catch (InvalidOperationException ex) when (ex.InnerException is AmazonSecretsManagerException aws)
+  {
+      Console.WriteLine(aws.ErrorCode); // for example AccessDeniedException
+      throw; // the secret is required, so do not start without it
+  }
+  ```
 - Secret values are never logged.
+
+### For AI assistants
+
+- Install: `dotnet add package RF.AWSSecretsManager.Configuration`. Namespace: `RF.AWSSecretsManager.Configuration`.
+- Register: `builder.Configuration.AddAWSSecretsManager("my/secret/name");`
+- All settings: `AddAWSSecretsManager(options => { options.SecretName = "..."; })`.
+- Read values from `IConfiguration` or bind them with `IOptions`. A JSON key `{"A":{"B":"1"}}` is `A:B`.
+- Common mistakes: no AWS region or credentials; missing `secretsmanager:GetSecretValue` permission; expecting JSON arrays or automatic reload (neither is supported); catching AWS or network exception types instead of `InvalidOperationException`.
+- More: [llms.txt](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/blob/main/llms.txt)
 
 ### Sample App
 

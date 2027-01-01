@@ -110,8 +110,9 @@ public class KeyPrefixTests
 
         // Assert
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage($"AWSSecretsManagerOptions.KeyPrefix '{keyPrefix}' is not a valid configuration key*");
-        logger.Messages.Should().ContainSingle().Which.Should().Contain("KeyPrefix");
+            .WithMessage($"AWSSecretsManagerOptions.KeyPrefix '{keyPrefix}' is not a valid configuration key*Remove the extra ':' from AWSSecretsManagerOptions.KeyPrefix in your code (used for secret 'app/token').");
+        logger.Messages.Should().ContainSingle().Which.Should().Contain(
+            "Remove the extra ':' from AWSSecretsManagerOptions.KeyPrefix in your code (used for secret 'app/token').");
         client.ReceivedCalls().Should().BeEmpty();
     }
 

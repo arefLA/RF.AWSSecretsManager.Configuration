@@ -263,7 +263,7 @@ public class AWSSecretsManagerConfigurationProviderTests
         Action act = () => provider.Load();
 
         // Assert
-        act.Should().Throw<AmazonSecretsManagerException>();
+        act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
         callCount.Should().Be(1);
         delay.Delays.Should().BeEmpty();
     }

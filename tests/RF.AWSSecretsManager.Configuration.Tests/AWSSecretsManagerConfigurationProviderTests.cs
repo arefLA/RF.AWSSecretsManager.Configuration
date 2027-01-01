@@ -341,6 +341,36 @@ public class AWSSecretsManagerConfigurationProviderTests
         combined.Should().NotContain(secretName);
         combined.Should().Contain("my/***me");
     }
+
+    [Fact]
+    public void Load_json_null_values_are_kept_as_keys_with_null()
+    {
+        // Arrange
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new GetSecretValueResponse { SecretString = """{"a":null,"b":{"c":null}}""" }));
+
+        var source = new AWSSecretsManagerConfigurationSource(
+            "my/secret",
+            client,
+            new AWSSecretsManagerOptions(),
+            logger: null,
+            new RecordingDelayStrategy(),
+            disposeClient: false);
+
+        var provider = new AWSSecretsManagerConfigurationProvider(source);
+
+        // Act
+        provider.Load();
+
+        // Assert
+        provider.TryGet("a", out var a).Should().BeTrue();
+        a.Should().BeNull();
+
+        provider.TryGet("b:c", out var c).Should().BeTrue();
+        c.Should().BeNull();
+    }
 }
 
 internal sealed class RecordingDelayStrategy : IDelayStrategy

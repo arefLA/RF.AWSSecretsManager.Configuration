@@ -84,8 +84,13 @@ try
 catch (InvalidOperationException ex)
 {
     // Every load error lands here, and its message says how to fix the problem. For an AWS error, the original
-    // exception is ex.InnerException. It is not printed: its message can name the secret.
+    // exception is ex.InnerException. Only its type is printed: its message can name the secret.
     Console.WriteLine(ex.Message);
+    if (ex.InnerException is { } inner)
+    {
+        Console.WriteLine($"Inner exception: {inner.GetType().Name}");
+    }
+
     Environment.ExitCode = 1;
     return;
 }

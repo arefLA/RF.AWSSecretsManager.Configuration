@@ -153,6 +153,31 @@ public class ErrorHintTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Failed_client_creation_logs_the_type_of_the_underlying_cause(bool duringLoad)
+    {
+        // Arrange: the client fails either at registration or on the later load.
+        var failure = new AmazonServiceException("outer text", new HttpRequestException("inner text"));
+        var logger = new TestLogger();
+        var calls = 0;
+
+        // Act
+        var act = () => new AWSSecretsManagerConfigurationProvider(new AWSSecretsManagerConfigurationSource(
+            SecretName,
+            () => duringLoad && ++calls == 1 ? Substitute.For<IAmazonSecretsManager>() : throw failure,
+            new AWSSecretsManagerOptions { MaskSecretNameInLogs = true },
+            logger,
+            new RecordingDelayStrategy())).Load();
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>();
+        logger.Messages.Should().ContainSingle()
+            .Which.Should().Contain("(AmazonServiceException, caused by HttpRequestException)")
+            .And.NotContain("outer text").And.NotContain("inner text");
+    }
+
+    [Theory]
     [InlineData("AccessDeniedException")]
     [InlineData(null)]
     public void With_masking_off_the_log_keeps_the_aws_message(string? errorCode)

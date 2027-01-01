@@ -66,7 +66,7 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
     /// client of its own and disposes it when the load ends.
     /// </summary>
     /// <remarks>
-    /// One client is created here, so a missing region or missing credentials fail at registration. It is
+    /// One client is created here, so a missing region fails at registration. Missing credentials may only fail at load. It is
     /// exposed through <see cref="SecretsManagerClient"/> and is not used for loading: every load creates a
     /// client of its own from <paramref name="clientFactory"/> and disposes it when the load ends. Providers
     /// hold no client. One client shared by all providers and disposed by each would break any provider built
@@ -99,7 +99,7 @@ public sealed class AWSSecretsManagerConfigurationSource : IConfigurationSource
                 options.MaskSecretNameInLogs ? null : ex,
                 "Failed to create an AWS Secrets Manager client for secret '{SecretName}' ({ExceptionType}). {Hint}",
                 options.GetMaskedSecretName(secretName),
-                (ex.InnerException ?? ex).GetType().Name,
+                AWSSecretsManagerConfigurationProvider.DescribeExceptionType(ex.InnerException ?? ex),
                 AWSSecretsManagerConfigurationProvider.ClientSetupHint);
 
             throw;

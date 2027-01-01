@@ -17,7 +17,8 @@ namespace RF.AWSSecretsManager.Configuration;
 /// <para>
 /// When no client is supplied, <see cref="Client"/> stays <c>null</c> and the package creates its own clients:
 /// each load of the secret uses one and disposes it when the load ends. One more client is created at
-/// registration, so that a missing region or missing credentials fail early; it is available from
+/// registration, so that a missing region fails early (missing credentials may only fail when the secret is
+/// loaded); it is available from
 /// <see cref="AWSSecretsManagerConfigurationSource.SecretsManagerClient"/>, is not used for loading and is
 /// never disposed by the package. If your code needs a client as well, prefer to create one yourself and set
 /// <see cref="Client"/>; a supplied client is used for every load and is never disposed by this package.
@@ -118,7 +119,7 @@ public sealed class AWSSecretsManagerOptions
     /// <remarks>
     /// When <c>true</c>, the <see cref="SecretNameMaskStyle"/> is used to mask the secret name, and AWS
     /// exceptions are not passed to the logger (their messages can name the secret). Whether or not masking is
-    /// enabled, every AWS error log entry (not found, transient retry, retries exhausted, other errors) carries
+    /// enabled, every log entry for an error reply from AWS (not found, transient retry, retries exhausted, other errors) carries
     /// the exception type and AWS error code, plus the HTTP status and request id when AWS supplied them and
     /// the type (not the message) of the inner exception when there is one, so
     /// the failure stays diagnosable without the exception. Exceptions thrown to the caller keep the AWS

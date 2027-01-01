@@ -178,7 +178,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
                 LoggableException(ex),
                 "Failed to create an AWS Secrets Manager client to load secret '{SecretName}' ({ExceptionType}). {Hint}",
                 _options.GetMaskedSecretName(_secretName),
-                (ex.InnerException ?? ex).GetType().Name,
+                DescribeExceptionType(ex.InnerException ?? ex),
                 ClientSetupHint);
 
             throw;
@@ -708,6 +708,15 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         => _options.MaskSecretNameInLogs ? null : exception;
 
     /// <summary>
+    /// Names an exception's type and, when there is one, the type of its inner exception. Never the messages:
+    /// with masking on, this is all a log entry says about the cause.
+    /// </summary>
+    internal static string DescribeExceptionType(Exception exception)
+        => exception.InnerException is { } inner
+            ? $"{exception.GetType().Name}, caused by {inner.GetType().Name}"
+            : exception.GetType().Name;
+
+    /// <summary>
     /// Describes an AWS error for a log entry without using its message, which can name the secret:
     /// the exception type, the AWS error code, the HTTP status and request id when AWS supplied them, and the
     /// type of the inner exception when there is one.
@@ -817,10 +826,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
                     _ => UnknownErrorHint
                 };
 
-                // Types only: with masking on, this is all the log says about the cause.
-                var errorType = ex.InnerException is { } inner
-                    ? $"{ex.GetType().Name}, caused by {inner.GetType().Name}"
-                    : ex.GetType().Name;
+                var errorType = DescribeExceptionType(ex);
 
                 _logger?.LogError(
                     LoggableException(ex),

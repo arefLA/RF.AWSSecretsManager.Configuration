@@ -141,7 +141,7 @@ public class SharedClientDisposalTests
             {
                 return (builder.Build(), attempt);
             }
-            catch (AmazonSecretsManagerException)
+            catch (InvalidOperationException ex) when (ex.InnerException is AmazonSecretsManagerException)
             {
             }
         }
@@ -316,7 +316,7 @@ public class SharedClientDisposalTests
         Action firstLoad = () => provider.Load();
 
         // Assert
-        firstLoad.Should().Throw<AmazonSecretsManagerException>();
+        firstLoad.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
         created.ShouldBeFullyAccountedFor(expectedLoads: 1);
 
         // Act: loading the same provider again works with a fresh client.
@@ -348,7 +348,7 @@ public class SharedClientDisposalTests
         }
         else
         {
-            act.Should().Throw<AmazonSecretsManagerException>().WithMessage("AWS said no");
+            act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>().WithMessage("AWS said no");
         }
 
         created.ShouldBeFullyAccountedFor(expectedLoads: 1);
@@ -627,7 +627,7 @@ public class SharedClientDisposalTests
         Action act = () => builder.Build();
 
         // Assert
-        act.Should().Throw<AmazonSecretsManagerException>();
+        act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
         supplied.DisposeCount.Should().Be(0);
     }
 

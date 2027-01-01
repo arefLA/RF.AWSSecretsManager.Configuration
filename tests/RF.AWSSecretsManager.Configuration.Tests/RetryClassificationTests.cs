@@ -67,7 +67,7 @@ public class RetryClassificationTests
         var act = () => provider.Load();
 
         // Assert
-        act.Should().Throw<AmazonSecretsManagerException>().Which.Should().BeSameAs(failure);
+        act.Should().Throw<InvalidOperationException>().Which.InnerException.Should().BeSameAs(failure);
         client.ReceivedCalls().Should().HaveCount(1);
         delay.Delays.Should().BeEmpty();
     }

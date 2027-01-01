@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** AWS errors are no longer rethrown as they are. Access denied, missing credentials, no region and
+  other AWS failures are now thrown as `InvalidOperationException`, with the AWS exception as `InnerException`.
+  Change `catch (AmazonSecretsManagerException ex)` to
+  `catch (InvalidOperationException ex) when (ex.InnerException is AmazonSecretsManagerException aws)`.
+- Every error message and error log entry says how to fix the problem.
+- Every public member has a code example in its documentation.
+
 ### Added
 - `KeyPrefix` option to put every key from a secret under one section, such as `Secrets:`
   ([#19](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/19)).

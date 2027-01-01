@@ -172,7 +172,7 @@ public class PlaintextSecretTests
         // Assert
         act.Should().Throw<InvalidOperationException>();
         logger.Messages.Should().ContainSingle()
-            .Which.Should().Be("AWSSecretsManagerOptions.PlaintextKey 'A::B' is not a valid configuration key: it contains an empty ':' segment.");
+            .Which.Should().Be("AWSSecretsManagerOptions.PlaintextKey 'A::B' is not a valid configuration key: it contains an empty ':' segment. Remove the extra ':' from the value set for secret 'my/secret'.");
     }
 
     [Theory]
@@ -246,7 +246,7 @@ public class PlaintextSecretTests
         Action act = () => provider.Load();
 
         // Assert
-        act.Should().Throw<AmazonSecretsManagerException>();
+        act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
         var logged = logger.Messages.Should().ContainSingle().Which;
         logged.Should().Contain("Error (AmazonSecretsManagerException, error code AccessDeniedException, HTTP 400)");
 
@@ -342,7 +342,7 @@ public class PlaintextSecretTests
 
         if (maskSecretName)
         {
-            logged.Should().Be("AWS Secrets Manager secret 'pro***rd' was not found (ResourceNotFoundException, error code none).");
+            logged.Should().Be("AWS Secrets Manager secret 'pro***rd' was not found (ResourceNotFoundException, error code none). Check AWSSecretsManagerOptions.SecretName and the AWS region and account of the client.");
         }
         else
         {
@@ -378,8 +378,8 @@ public class PlaintextSecretTests
         Action act = () => provider.Load();
 
         // Assert
-        act.Should().Throw<AmazonSecretsManagerException>();
-        logger.Messages.Should().ContainSingle().Which.Should().Be(
+        act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
+        logger.Messages.Should().ContainSingle().Which.Should().StartWith(
             $"Error (AmazonSecretsManagerException, error code {loggedErrorCode}, request id req-123) retrieving AWS Secrets Manager secret 'pro***rd'.");
     }
 
@@ -409,8 +409,8 @@ public class PlaintextSecretTests
         Action act = () => provider.Load();
 
         // Assert
-        act.Should().Throw<AmazonSecretsManagerException>();
-        logger.Messages.Should().ContainSingle().Which.Should().Be(
+        act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
+        logger.Messages.Should().ContainSingle().Which.Should().StartWith(
             "Error (AmazonSecretsManagerException, error code none, caused by HttpRequestException) retrieving AWS Secrets Manager secret 'pro***rd'.");
     }
 
@@ -574,7 +574,7 @@ public class PlaintextSecretTests
 
         // Assert
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*does not contain valid JSON (line 1, byte 2; both counted from 1). Text that starts with '{' or '[' is always read as JSON; to store a plaintext value that starts with one of these characters, put it inside a JSON object.");
+            .WithMessage("*does not contain valid JSON (line 1, byte 2; both counted from 1). Text that starts with '{' or '[' is always read as JSON; to store a plaintext value that starts with one of these characters, put it inside a JSON object. Correct the secret value at that position.");
     }
 
     [Theory]
@@ -661,7 +661,7 @@ public class PlaintextSecretTests
             return;
         }
 
-        const string expected = "AWS Secrets Manager secret 'my/secret' contains JSON nested deeper than the supported 64 levels.";
+        const string expected = "AWS Secrets Manager secret 'my/secret' contains JSON nested deeper than the supported 64 levels. Reduce the nesting in the secret value.";
         act.Should().Throw<InvalidOperationException>().WithMessage(expected);
         logger.Messages.Should().ContainSingle().Which.Should().Be(expected);
     }
@@ -752,9 +752,9 @@ public class PlaintextSecretTests
 
         // Assert
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("AWS Secrets Manager secret 'my/secret' does not contain a text secret. Binary secrets are not supported.");
+            .WithMessage("AWS Secrets Manager secret 'my/secret' does not contain a text secret. Binary secrets are not supported. Store a text value in the secret.");
         logger.Messages.Should().ContainSingle()
-            .Which.Should().Be("AWS Secrets Manager secret 'my/secret' does not contain a text secret. Binary secrets are not supported.");
+            .Which.Should().Be("AWS Secrets Manager secret 'my/secret' does not contain a text secret. Binary secrets are not supported. Store a text value in the secret.");
         KeysOf(provider).Should().BeEmpty();
     }
 
@@ -852,7 +852,7 @@ public class PlaintextSecretTests
         Action act = () => provider.Load();
 
         // Assert
-        act.Should().Throw<InvalidOperationException>().WithMessage("*is empty*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*is empty: it contains only whitespace. Store a text value in the secret.");
     }
 
     [Fact]

@@ -1,0 +1,154 @@
+using Amazon.Runtime;
+using Amazon.SecretsManager;
+using Amazon.SecretsManager.Model;
+using FluentAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+
+namespace RF.AWSSecretsManager.Configuration.Tests;
+
+/// <summary>Every error says how to fix it, and keeps the AWS exception as the inner exception.</summary>
+public class ErrorHintTests
+{
+    private const string SecretName = "prod/myapp/db-password";
+
+    public static TheoryData<Exception, string> Failures => new()
+    {
+        { Aws("AccessDeniedException"), "Allow secretsmanager:GetSecretValue" },
+        { Aws("ExpiredTokenException"), "Set or refresh the AWS credentials." },
+        { Aws("UnrecognizedClientException"), "Set or refresh the AWS credentials." },
+        { Aws("InvalidSignatureException"), "Set or refresh the AWS credentials." },
+        { Aws("InvalidClientTokenId"), "Set or refresh the AWS credentials." },
+        { Aws("ExpiredToken"), "Set or refresh the AWS credentials." },
+        { new DecryptionFailureException("boom"), "Check that the KMS key" },
+        { new InvalidRequestException("boom"), "not scheduled for deletion" },
+        { new InvalidParameterException("boom"), "Check the secret name" },
+        { Aws("SomethingNew"), "Check the inner exception" },
+        { new AmazonClientException("no credentials"), "Set the AWS region and credentials" },
+        { new HttpRequestException("unreachable"), "network connection to AWS" },
+        { new ResourceNotFoundException("boom"), "Check AWSSecretsManagerOptions.SecretName" },
+        { new InternalServiceErrorException("boom"), "AWS service status" }
+    };
+
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public void Aws_failure_says_how_to_fix_it_without_naming_a_masked_secret(Exception failure, string expectedHint)
+    {
+        // Arrange
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<GetSecretValueResponse>(failure));
+        var logger = new TestLogger();
+        var provider = CreateProvider(client, logger);
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        exception.Message.Should().Contain(expectedHint).And.NotContain(SecretName);
+        exception.InnerException.Should().BeSameAs(failure);
+        logger.Messages.Last().Should().Contain(expectedHint).And.NotContain(SecretName);
+    }
+
+    [Fact]
+    public void Client_that_cannot_be_created_fails_registration_with_a_hint()
+    {
+        // Arrange
+        var failure = new AmazonClientException("No RegionEndpoint or ServiceURL configured");
+        var logger = new TestLogger();
+
+        // Act
+        var act = () => new AWSSecretsManagerConfigurationSource(
+            SecretName,
+            () => throw failure,
+            new AWSSecretsManagerOptions { MaskSecretNameInLogs = true },
+            logger,
+            new RecordingDelayStrategy());
+
+        // Assert
+        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        exception.Message.Should().Contain("Set the AWS region and credentials").And.NotContain(SecretName);
+        exception.InnerException.Should().BeSameAs(failure);
+        logger.Messages.Should().ContainSingle()
+            .Which.Should().Contain("Set the AWS region and credentials").And.NotContain(SecretName);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Client_that_cannot_be_created_during_a_load_fails_with_a_hint(bool maskSecretName)
+    {
+        // Arrange: registration gets a client, the load does not.
+        var failure = new AmazonServiceException("Unable to get IAM security credentials");
+        var logger = new TestLogger();
+        var calls = 0;
+        var source = new AWSSecretsManagerConfigurationSource(
+            SecretName,
+            () => ++calls == 1 ? Substitute.For<IAmazonSecretsManager>() : throw failure,
+            new AWSSecretsManagerOptions { MaskSecretNameInLogs = maskSecretName },
+            logger,
+            new RecordingDelayStrategy());
+        var provider = new AWSSecretsManagerConfigurationProvider(source);
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        exception.Message.Should().Contain("Set the AWS region and credentials");
+        exception.InnerException.Should().BeSameAs(failure);
+        var logged = logger.Messages.Should().ContainSingle().Which;
+        logged.Should().Contain("(AmazonServiceException). Set the AWS region and credentials");
+        logged.Contains(SecretName).Should().Be(!maskSecretName);
+    }
+
+    [Theory]
+    [InlineData("AccessDeniedException")]
+    [InlineData(null)]
+    public void With_masking_off_the_log_keeps_the_aws_message(string? errorCode)
+    {
+        // Arrange: an error response from AWS, and a failure that never got one.
+        Exception failure = errorCode is null
+            ? new HttpRequestException("the AWS text")
+            : new AmazonSecretsManagerException("the AWS text") { ErrorCode = errorCode };
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<GetSecretValueResponse>(failure));
+        var logger = new TestLogger();
+        var provider = new AWSSecretsManagerConfigurationProvider(new AWSSecretsManagerConfigurationSource(
+            SecretName, client, new AWSSecretsManagerOptions(), logger, new RecordingDelayStrategy(),
+            disposeClient: false));
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>();
+        logger.Messages.Should().ContainSingle().Which.Should().Contain("the AWS text").And.Contain(SecretName);
+    }
+
+    [Fact]
+    public void Blank_secret_name_says_what_to_pass()
+    {
+        // Act
+        var act = () => new ConfigurationBuilder().AddAWSSecretsManager(" ");
+
+        // Assert
+        act.Should().Throw<ArgumentException>().WithMessage("*pass it as secretName, for example*");
+    }
+
+    private static AmazonSecretsManagerException Aws(string errorCode) => new("boom") { ErrorCode = errorCode };
+
+    private static AWSSecretsManagerConfigurationProvider CreateProvider(IAmazonSecretsManager client, ILogger logger)
+        => new(new AWSSecretsManagerConfigurationSource(
+            SecretName,
+            client,
+            new AWSSecretsManagerOptions { MaskSecretNameInLogs = true },
+            logger,
+            new RecordingDelayStrategy(),
+            disposeClient: false));
+}

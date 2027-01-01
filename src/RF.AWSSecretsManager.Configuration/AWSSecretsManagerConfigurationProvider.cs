@@ -28,6 +28,10 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     private const string PlaintextKeyOptionName =
         $"{nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.PlaintextKey)}";
 
+    /// <summary>The option name as shown in messages that tell the user to correct it.</summary>
+    private const string KeyPrefixOptionName =
+        $"{nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.KeyPrefix)}";
+
     /// <summary>
     /// Appended to the invalid-JSON error for text the parser rejects. A plaintext value that happens to start with <c>{</c> or <c>[</c>
     /// (a rotated password, for example) ends up in that error, and nothing else would point to the cause.
@@ -161,6 +165,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     private void LoadCore(IAmazonSecretsManager client)
     {
         var plaintextKey = NormalizePlaintextKey();
+        var keyPrefix = NormalizeKeyPrefix();
 
         var request = new GetSecretValueRequest
         {
@@ -194,7 +199,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
 
         if (!IsJsonStart(firstSignificantCharacter.Value))
         {
-            LoadPlaintext(secretValue, plaintextKey ?? DerivePlaintextKey(response?.Name));
+            LoadPlaintext(secretValue, PrefixKey(keyPrefix, plaintextKey ?? DerivePlaintextKey(response?.Name)));
             return;
         }
 
@@ -203,9 +208,11 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
             using var document = ParseJson(secretValue);
             var flattened = FlattenJson(document.RootElement);
 
-            Data = flattened is Dictionary<string, string?> dictionary
-                ? dictionary
-                : new Dictionary<string, string?>(flattened, StringComparer.OrdinalIgnoreCase);
+            // Assigned once, already prefixed: a read during a reload must never see the keys without the prefix.
+            Data = flattened.ToDictionary(
+                pair => PrefixKey(keyPrefix, pair.Key),
+                pair => pair.Value,
+                StringComparer.OrdinalIgnoreCase);
 
             if (plaintextKey is not null && Data.Count == 0)
             {
@@ -532,12 +539,39 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     /// </remarks>
     private string? NormalizePlaintextKey()
     {
-        if (string.IsNullOrWhiteSpace(_options.PlaintextKey))
+        return string.IsNullOrWhiteSpace(_options.PlaintextKey)
+            ? null
+            : NormalizeKeyPath(_options.PlaintextKey, _options.PlaintextKey, PlaintextKeyOptionName);
+    }
+
+    /// <summary>
+    /// Returns <see cref="AWSSecretsManagerOptions.KeyPrefix"/> as a section path without a trailing
+    /// delimiter, or <c>null</c> when it is not set. This runs before AWS is called.
+    /// </summary>
+    private string? NormalizeKeyPrefix()
+    {
+        var keyPrefix = _options.KeyPrefix?.Trim();
+
+        if (string.IsNullOrEmpty(keyPrefix))
         {
             return null;
         }
 
-        var segments = _options.PlaintextKey
+        // One trailing delimiter is optional: "Secrets" and "Secrets:" name the same section.
+        var section = keyPrefix.EndsWith(ConfigurationPath.KeyDelimiter, StringComparison.Ordinal)
+            ? keyPrefix[..^ConfigurationPath.KeyDelimiter.Length]
+            : keyPrefix;
+
+        return NormalizeKeyPath(section, _options.KeyPrefix!, KeyPrefixOptionName);
+    }
+
+    /// <summary>
+    /// Trims each segment of a configuration key path and fails startup when a segment is empty.
+    /// <paramref name="configuredValue"/> is what the user set, for the error message.
+    /// </summary>
+    private string NormalizeKeyPath(string path, string configuredValue, string optionName)
+    {
+        var segments = path
             .Split(ConfigurationPath.KeyDelimiter)
             .Select(segment => segment.Trim())
             .ToArray();
@@ -545,17 +579,21 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         if (segments.Any(segment => segment.Length == 0))
         {
             _logger?.LogError(
-                "{OptionName} '{PlaintextKey}' is not a valid configuration key: it contains an empty '{KeyDelimiter}' segment.",
-                PlaintextKeyOptionName,
-                _options.PlaintextKey,
+                "{OptionName} '{ConfiguredValue}' is not a valid configuration key: it contains an empty '{KeyDelimiter}' segment.",
+                optionName,
+                configuredValue,
                 ConfigurationPath.KeyDelimiter);
 
             throw new InvalidOperationException(
-                $"{PlaintextKeyOptionName} '{_options.PlaintextKey}' is not a valid configuration key: it contains an empty '{ConfigurationPath.KeyDelimiter}' segment.");
+                $"{optionName} '{configuredValue}' is not a valid configuration key: it contains an empty '{ConfigurationPath.KeyDelimiter}' segment.");
         }
 
         return string.Join(ConfigurationPath.KeyDelimiter, segments);
     }
+
+    /// <summary>Returns <paramref name="key"/> under <paramref name="keyPrefix"/>, when one is set.</summary>
+    private static string PrefixKey(string? keyPrefix, string key)
+        => keyPrefix is null ? key : ConfigurationPath.Combine(keyPrefix, key);
 
     /// <summary>
     /// Derives the plaintext key from the secret name: its last <c>/</c>-separated segment.

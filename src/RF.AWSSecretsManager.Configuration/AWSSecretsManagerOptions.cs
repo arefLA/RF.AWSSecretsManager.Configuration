@@ -108,8 +108,8 @@ public sealed class AWSSecretsManagerOptions
     /// </para>
     /// <para>
     /// Two plaintext secrets whose names end in the same segment (for example <c>a/password</c> and
-    /// <c>b/password</c>) produce the same derived key, and the one added later wins; set this property to keep
-    /// them apart.
+    /// <c>b/password</c>) produce the same derived key, and the one added later wins; set this property or
+    /// <see cref="KeyPrefix"/> to keep them apart.
     /// </para>
     /// <para>
     /// A plaintext value that itself starts with <c>{</c> or <c>[</c> is treated as JSON. It fails startup when
@@ -120,6 +120,25 @@ public sealed class AWSSecretsManagerOptions
     /// </para>
     /// </remarks>
     public string? PlaintextKey { get; set; }
+
+    /// <summary>
+    /// Gets or sets the configuration section that every key from the secret is placed under. When <c>null</c>,
+    /// empty or whitespace (the default), keys are loaded without a prefix.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The value is a section name, not text glued to the key: the trailing <c>:</c> is optional, so
+    /// <c>Secrets</c> and <c>Secrets:</c> both turn <c>Database:Password</c> into
+    /// <c>Secrets:Database:Password</c>. It can be nested, such as <c>App:Secrets</c>, and whitespace around
+    /// each <c>:</c> segment is removed.
+    /// </para>
+    /// <para>
+    /// It applies to JSON keys and to the key of a plaintext secret. A value with any other empty <c>:</c>
+    /// segment (such as <c>:A</c>, <c>A::B</c> or <c>:</c>) is rejected with an
+    /// <see cref="InvalidOperationException"/> when configuration is loaded.
+    /// </para>
+    /// </remarks>
+    public string? KeyPrefix { get; set; }
 
     /// <summary>
     /// Masks the specified secret name according to the current options.

@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `KeyPrefix` option to put every key from a secret under one section, such as `Secrets:`
+  ([#19](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/19)).
+
 ### Fixed
-- A JSON secret with a broken `\u` escape outside arrays, or with an unpaired surrogate character typed directly
-  anywhere in the text, now fails with a clear, logged "does not contain valid JSON" error that shows no secret text
+- A JSON secret with a broken `\u` code (outside arrays), or with half of a two-part character (an "unpaired
+  surrogate") typed into it, now gives a clear, logged "does not contain valid JSON" error that shows no secret text
   ([#16](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/16)).
 
 ## [1.2.0] - 2026-11-24

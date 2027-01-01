@@ -386,7 +386,7 @@ Adjust the resource ARN to your own secret:
 - Secret is required. Each of these throws `InvalidOperationException` and fails startup:
   - The secret does not exist (`ResourceNotFoundException`).
   - The secret is empty, contains only whitespace, or is a binary secret.
-  - The secret starts with `{` or `[` but is not valid JSON. The message gives the line and byte position of the problem. It never includes any part of the secret.
+  - The secret starts with `{` or `[` but is not valid JSON. The message gives the line and byte position of the problem, except for a name or value with a broken `\u` escape (an unpaired surrogate such as `\ud800`). It never includes any part of the secret.
   - `PlaintextKey` has an empty `:` segment (for example `A::B`).
 - A secret that starts with `{` or `[` is read as JSON; anything else is loaded as **one plaintext key** (see [Secret Formats](#secret-formats)).
 - Arrays in the JSON are **ignored**, not projected into configuration keys.

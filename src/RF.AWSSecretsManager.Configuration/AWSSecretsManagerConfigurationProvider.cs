@@ -825,7 +825,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
                 // Not an error response from AWS: for example no credentials, or the network is unreachable.
                 var hint = ex switch
                 {
-                    ObjectDisposedException => DisposedClientHint,
+                    ObjectDisposedException when _suppliedClient is not null => DisposedClientHint,
                     AmazonClientException => _suppliedClient is null ? ClientSetupHint : SuppliedClientHint,
                     _ => UnknownErrorHint
                 };

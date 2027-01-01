@@ -145,6 +145,30 @@ public class ErrorHintTests
         act.Should().Throw<InvalidOperationException>().WithMessage("*Set the AWS region and credentials*");
     }
 
+    [Fact]
+    public void Disposed_object_with_a_package_owned_client_does_not_blame_a_supplied_client()
+    {
+        // Arrange
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<GetSecretValueResponse>(new ObjectDisposedException("handler")));
+        var provider = new AWSSecretsManagerConfigurationProvider(new AWSSecretsManagerConfigurationSource(
+            SecretName,
+            () => client,
+            new AWSSecretsManagerOptions(),
+            logger: null,
+            new RecordingDelayStrategy()));
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should()
+            .Contain("Check the inner exception for details")
+            .And.NotContain("already disposed");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

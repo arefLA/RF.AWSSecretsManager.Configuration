@@ -14,7 +14,7 @@ internal static class JsonFlattener
     /// <returns>A dictionary of flattened keys and string values.</returns>
     /// <remarks>
     /// Nested objects are flattened using <c>:</c> as the separator (e.g. <c>ConnectionStrings:Database</c>).
-    /// Arrays are ignored in v1 by design and produce no configuration entries.
+    /// Arrays are ignored by design and produce no configuration entries.
     /// </remarks>
     public static IDictionary<string, string?> Flatten(JsonElement root)
     {
@@ -40,7 +40,7 @@ internal static class JsonFlattener
                 break;
 
             case JsonValueKind.Array:
-                // V1: Arrays are intentionally ignored. Future versions may project them as Key:0, Key:1, etc.
+                // Arrays are intentionally ignored. Future versions may project them as Key:0, Key:1, etc.
                 break;
 
             case JsonValueKind.Null:

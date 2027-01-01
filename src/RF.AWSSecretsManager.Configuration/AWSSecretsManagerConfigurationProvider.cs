@@ -59,7 +59,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         $"Check {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.SecretName)} and the AWS region and account of the client, and that the secret has a value.";
 
     private const string RetriesExhaustedHint =
-        "Check the inner exception, the network connection and the AWS service status, then try again.";
+        "Check the error code and the inner exception, the network connection, the AWS service status and whether AWS is limiting your requests, then try again.";
 
     private const string UnknownErrorHint =
         "Check the inner exception for details, and the network connection to AWS.";
@@ -847,7 +847,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
                 RetriesExhaustedHint);
 
             throw new InvalidOperationException(
-                $"Failed to retrieve AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' after {DefaultMaxRetries} attempts. {RetriesExhaustedHint}",
+                $"Failed to retrieve AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' after {DefaultMaxRetries} attempts ({DescribeAwsError(lastServiceException)}). {RetriesExhaustedHint}",
                 lastServiceException);
         }
 

@@ -200,6 +200,51 @@ public class ErrorHintTests
     }
 
     [Fact]
+    public void Exhausted_retries_name_the_aws_error_without_naming_a_masked_secret()
+    {
+        // Arrange
+        var failure = new AmazonSecretsManagerException($"Rate exceeded for {SecretName}")
+        {
+            ErrorCode = "ThrottlingException",
+            StatusCode = HttpStatusCode.BadRequest
+        };
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<GetSecretValueResponse>(failure));
+        var provider = CreateProvider(client, new TestLogger());
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        exception.Message.Should()
+            .Contain("after 3 attempts (AmazonSecretsManagerException, error code ThrottlingException, HTTP 400)")
+            .And.Contain("whether AWS is limiting your requests")
+            .And.NotContain(SecretName)
+            .And.NotContain("Rate exceeded");
+        exception.InnerException.Should().BeSameAs(failure);
+    }
+
+    [Fact]
+    public void ConfigurationManager_throws_the_load_error_when_the_source_is_added()
+    {
+        // Arrange
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<GetSecretValueResponse>(Aws("AccessDeniedException")));
+        using var manager = new ConfigurationManager();
+
+        // Act
+        var act = () => manager.AddAWSSecretsManager(SecretName, client);
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>().WithInnerException<AmazonSecretsManagerException>();
+    }
+
+    [Fact]
     public void Blank_secret_name_says_what_to_pass()
     {
         // Act

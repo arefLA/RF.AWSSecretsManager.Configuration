@@ -9,7 +9,7 @@ It loads a secret from AWS Secrets Manager and exposes it as standard configurat
 Using the .NET CLI:
 
 ```bash
-dotnet add package RF.AWSSecretsManager.Configuration --version 1.2.0
+dotnet add package RF.AWSSecretsManager.Configuration --version 2.0.0
 ```
 
 **Supported target frameworks:** `net8.0` and `net10.0`.
@@ -49,7 +49,7 @@ Becomes configuration keys:
 - `ConnectionStrings:Default` → connection string
 - `MySetting` → `"Some value"`
 
-> **Note:** V1 intentionally **ignores JSON arrays**. They do not produce configuration keys and do not cause errors. See the roadmap below.
+> **Note:** JSON arrays are intentionally **ignored**. They do not produce configuration keys and do not cause errors. See the roadmap below.
 >
 > Secret JSON is parsed with **System.Text.Json** only; there is no dependency on Newtonsoft.Json. JSON nested deeper than 64 levels is rejected.
 
@@ -399,9 +399,7 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 }
 ```
 
-### Behavior Summary (V1)
-
-> **Note:** This section describes the next release. `KeyPrefix` and throwing AWS errors as `InvalidOperationException` are not in the NuGet package yet.
+### Behavior Summary
 
 - Loads once at startup; **no polling or auto-refresh**.
 - Uses the **default AWS SDK credential chain** by default, or a custom `IAmazonSecretsManager` client when provided.
@@ -414,7 +412,7 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 - A secret that starts with `{` or `[` is read as JSON; anything else is loaded as **one plaintext key** (see [Secret Formats](#secret-formats)).
 - Arrays in the JSON are **ignored**, not projected into configuration keys.
 - Keys are loaded **as-is**, unless `KeyPrefix` is set.
-- Transient AWS errors (throttling, timeouts, 5xx, `InternalServiceErrorException`) are retried with **exponential backoff**:
+- Transient AWS error responses (throttling, HTTP 408 or 429, 5xx, `InternalServiceErrorException`) are retried with **exponential backoff**. A request that gets no response (a client timeout or a dropped connection) is not retried by this package; the AWS SDK's own retries still apply.
   - `MaxRetries = 3`, `BaseDelayMs = 1000` → delays of 1000 ms, 2000 ms between attempts.
   - Each failed attempt is logged as a warning, and an error is logged when all attempts have failed.
 - Other errors (for example access denied, missing credentials, no region or a network failure) are logged and thrown as `InvalidOperationException`. The original exception is the `InnerException`. It is not always an `AmazonSecretsManagerException` (it can be another AWS SDK exception or a network exception such as `HttpRequestException`), so code that catches those types directly no longer matches:
@@ -434,8 +432,6 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 - Secret values are never logged.
 
 ### For AI assistants
-
-> **Note:** These notes describe the next release. `KeyPrefix` and throwing AWS errors as `InvalidOperationException` are not in the NuGet package yet.
 
 - Install: `dotnet add package RF.AWSSecretsManager.Configuration`. Namespace: `RF.AWSSecretsManager.Configuration`.
 - Register: `builder.Configuration.AddAWSSecretsManager("my/secret/name");`

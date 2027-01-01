@@ -291,7 +291,7 @@ public class PlaintextSecretTests
 
         // Assert: two retry warnings, then one error once the attempts are exhausted. Each names the
         // exception type, a placeholder error code and the status.
-        act.Should().Throw<InvalidOperationException>().WithMessage("*after 3 attempts*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*after 3 attempts (InternalServiceErrorException, error code none, HTTP 500)*");
         logger.Messages.Should().HaveCount(3);
         logger.Messages[0].Should().Contain("Transient error (InternalServiceErrorException, error code none, HTTP 500)")
             .And.Contain("attempt 1 of 3 failed, retrying after 1000 ms");

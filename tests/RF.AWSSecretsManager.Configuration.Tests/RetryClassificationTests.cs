@@ -71,4 +71,26 @@ public class RetryClassificationTests
         client.ReceivedCalls().Should().HaveCount(1);
         delay.Delays.Should().BeEmpty();
     }
+
+    public static TheoryData<Exception> NoResponseFailures => new()
+    {
+        new HttpRequestException("connection dropped"),
+        new TaskCanceledException("client timeout")
+    };
+
+    [Theory]
+    [MemberData(nameof(NoResponseFailures))]
+    public void Request_without_a_response_is_not_retried(Exception failure)
+    {
+        // Arrange
+        var (provider, client, delay) = CreateProvider(failure);
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>().Which.InnerException.Should().BeSameAs(failure);
+        client.ReceivedCalls().Should().HaveCount(1);
+        delay.Delays.Should().BeEmpty();
+    }
 }

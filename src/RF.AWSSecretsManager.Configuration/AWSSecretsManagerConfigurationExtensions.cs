@@ -64,7 +64,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -92,7 +92,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -114,7 +114,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -140,7 +140,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -165,7 +165,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -197,7 +197,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -226,7 +226,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -258,7 +258,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,
@@ -302,7 +302,7 @@ public static class AWSSecretsManagerConfigurationExtensions
     /// </example>
     /// <exception cref="InvalidOperationException">
     /// No client is supplied and one cannot be created, for example because no AWS region is set. An error while
-    /// loading the secret is thrown as this type too, when the configuration is built.
+    /// loading the secret is thrown as this type too, when the configuration is loaded: at once with <c>ConfigurationManager</c> (<c>builder.Configuration</c>), otherwise at <c>Build()</c>.
     /// </exception>
     public static IConfigurationBuilder AddAWSSecretsManager(
         this IConfigurationBuilder builder,

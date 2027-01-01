@@ -544,7 +544,8 @@ public class PlaintextSecretTests
 
         // Assert
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*does not contain valid JSON (line 1, byte 1; both counted from 1).*The secret text starts with a byte-order mark (U+FEFF)*");
+            .WithMessage("*does not contain valid JSON (line 1, byte 1; both counted from 1).*The secret text starts with a byte-order mark (U+FEFF)*")
+            .Which.Message.Should().NotContain("Correct the secret value");
         KeysOf(provider).Should().BeEmpty();
     }
 

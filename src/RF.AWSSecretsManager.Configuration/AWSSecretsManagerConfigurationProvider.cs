@@ -64,6 +64,13 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     private const string UnknownErrorHint =
         "Check the inner exception for details, and the network connection to AWS.";
 
+    /// <summary>For an SDK error with no answer from AWS, such as credentials that cannot be fetched.</summary>
+    private const string NoResponseHint =
+        "Set or check the AWS credentials, and check the network connection to AWS.";
+
+    /// <summary>For an error AWS answered with that has no more specific fix.</summary>
+    private const string RejectedRequestHint = "Check the error code and the inner exception for details.";
+
     /// <summary>How to fix a client that cannot be created or used, for example with no region or credentials.</summary>
     internal const string ClientSetupHint =
         $"Set the AWS region and credentials, or set {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.Client)} to a configured client.";
@@ -292,8 +299,14 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
 
             var position = DescribeJsonErrorPosition(error);
 
-            var hint = JsonStartHint + DescribeLeadingCharacterProblem(secretValue) +
-                       (position.Length == 0 ? " Correct the secret value." : " Correct the secret value at that position.");
+            var leadingCharacterProblem = DescribeLeadingCharacterProblem(secretValue);
+
+            // A leading character problem already says what to change.
+            var correction = leadingCharacterProblem.Length > 0 ? string.Empty
+                : position.Length == 0 ? " Correct the secret value."
+                : " Correct the secret value at that position.";
+
+            var hint = JsonStartHint + leadingCharacterProblem + correction;
 
             _logger?.LogError(
                 "Failed to parse JSON for AWS Secrets Manager secret '{SecretName}'{Position}.{Hint}",
@@ -842,7 +855,8 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
                 "UnrecognizedClientException" or "InvalidSignatureException" or "InvalidClientTokenId"
                     or "ExpiredTokenException" or "ExpiredToken" =>
                     "Set or refresh the AWS credentials.",
-                _ => UnknownErrorHint
+                _ when string.IsNullOrWhiteSpace(exception.ErrorCode) && exception.StatusCode == 0 => NoResponseHint,
+                _ => RejectedRequestHint
             }
         };
 

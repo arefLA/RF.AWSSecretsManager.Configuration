@@ -56,5 +56,29 @@ internal static class DocExamples
 
         source.Build(builder).Load();
         source.DelayStrategy.Delay(1000);
+        provider.Dispose();
+    }
+
+    internal static void Members(AWSSecretsManagerConfigurationSource source, ILoggerFactory loggerFactory)
+    {
+        _ = loggerFactory.CreateLogger(AWSSecretsManagerLoggerCategory.DefaultCategoryName);
+        _ = source.SecretName;
+        _ = source.SecretsManagerClient;
+        _ = source.Logger;
+        _ = source.Options.KeyPrefix;
+        _ = source.DelayStrategy;
+
+        var options = new AWSSecretsManagerOptions { MaskSecretNameInLogs = true };
+        _ = options.GetMaskedSecretName("my/secret/name");
+        _ = new AWSSecretsManagerOptions { SecretNameMaskStyle = SecretNameMaskStyle.PrefixAndSuffix };
+        _ = SecretNameMaskStyle.PrefixAndSuffix;
+
+        IDelayStrategy delayStrategy = new ThreadSleepDelayStrategy();
+        delayStrategy.Delay(1000);
+    }
+
+    internal sealed class NoDelayStrategy : IDelayStrategy
+    {
+        public void Delay(int milliseconds) { }
     }
 }

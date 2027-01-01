@@ -415,7 +415,7 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 - Transient AWS errors (throttling, timeouts, 5xx, `InternalServiceErrorException`) are retried with **exponential backoff**:
   - `MaxRetries = 3`, `BaseDelayMs = 1000` → delays of 1000 ms, 2000 ms between attempts.
   - Each failed attempt is logged as a warning, and an error is logged when all attempts have failed.
-- Other AWS errors (for example access denied, missing credentials or no region) are logged and thrown as `InvalidOperationException`. The original AWS exception is the `InnerException`:
+- Other errors (for example access denied, missing credentials, no region or a network failure) are logged and thrown as `InvalidOperationException`. The original exception is the `InnerException`. It is not always an `AmazonSecretsManagerException` (it can be another AWS SDK exception or a network exception such as `HttpRequestException`), so code that catches those types directly no longer matches:
 
   ```csharp
   using Amazon.SecretsManager;

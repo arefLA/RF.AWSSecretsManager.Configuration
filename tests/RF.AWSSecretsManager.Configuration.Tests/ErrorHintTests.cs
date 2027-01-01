@@ -1,3 +1,4 @@
+using System.Net;
 using Amazon.Runtime;
 using Amazon.SecretsManager;
 using Amazon.SecretsManager.Model;
@@ -24,7 +25,9 @@ public class ErrorHintTests
         { new DecryptionFailureException("boom"), "Check that the KMS key" },
         { new InvalidRequestException("boom"), "not scheduled for deletion" },
         { new InvalidParameterException("boom"), "Check the secret name" },
-        { Aws("SomethingNew"), "Check the inner exception" },
+        { Aws("SomethingNew"), "Check the error code and the inner exception" },
+        { new AmazonServiceException("Unable to get IAM security credentials"), "Set or check the AWS credentials" },
+        { new AmazonServiceException("boom") { StatusCode = HttpStatusCode.BadRequest }, "Check the error code" },
         { new AmazonClientException("no credentials"), "Set the AWS region and credentials" },
         { new HttpRequestException("unreachable"), "network connection to AWS" },
         { new ResourceNotFoundException("boom"), "Check AWSSecretsManagerOptions.SecretName" },

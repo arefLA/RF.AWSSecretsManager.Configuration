@@ -8,8 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- **Breaking:** AWS errors are no longer rethrown as they are. Access denied, missing credentials, no region and
-  other AWS failures are now thrown as `InvalidOperationException`, with the AWS exception as `InnerException`.
+- **Breaking:** AWS errors are no longer rethrown as they are. Access denied, missing credentials, no region,
+  network errors and other failures while calling AWS are now thrown as `InvalidOperationException`, with the
+  original exception as `InnerException`. Code that catches `AmazonClientException`, `AmazonServiceException` or
+  `HttpRequestException` directly no longer matches.
   Change `catch (AmazonSecretsManagerException ex)` to
   `catch (InvalidOperationException ex) when (ex.InnerException is AmazonSecretsManagerException aws)`.
 - Every error message and error log entry says how to fix the problem.

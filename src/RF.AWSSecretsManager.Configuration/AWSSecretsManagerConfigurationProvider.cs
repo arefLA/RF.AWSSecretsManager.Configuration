@@ -199,8 +199,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
 
         if (!IsJsonStart(firstSignificantCharacter.Value))
         {
-            LoadPlaintext(secretValue, plaintextKey ?? DerivePlaintextKey(response?.Name));
-            ApplyKeyPrefix(keyPrefix);
+            LoadPlaintext(secretValue, PrefixKey(keyPrefix, plaintextKey ?? DerivePlaintextKey(response?.Name)));
             return;
         }
 
@@ -209,11 +208,11 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
             using var document = ParseJson(secretValue);
             var flattened = FlattenJson(document.RootElement);
 
-            Data = flattened is Dictionary<string, string?> dictionary
-                ? dictionary
-                : new Dictionary<string, string?>(flattened, StringComparer.OrdinalIgnoreCase);
-
-            ApplyKeyPrefix(keyPrefix);
+            // Assigned once, already prefixed: a read during a reload must never see the keys without the prefix.
+            Data = flattened.ToDictionary(
+                pair => PrefixKey(keyPrefix, pair.Key),
+                pair => pair.Value,
+                StringComparer.OrdinalIgnoreCase);
 
             if (plaintextKey is not null && Data.Count == 0)
             {
@@ -592,19 +591,9 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         return string.Join(ConfigurationPath.KeyDelimiter, segments);
     }
 
-    /// <summary>Moves every loaded key under <paramref name="keyPrefix"/>, when one is set.</summary>
-    private void ApplyKeyPrefix(string? keyPrefix)
-    {
-        if (keyPrefix is null)
-        {
-            return;
-        }
-
-        Data = Data.ToDictionary(
-            pair => ConfigurationPath.Combine(keyPrefix, pair.Key),
-            pair => pair.Value,
-            StringComparer.OrdinalIgnoreCase);
-    }
+    /// <summary>Returns <paramref name="key"/> under <paramref name="keyPrefix"/>, when one is set.</summary>
+    private static string PrefixKey(string? keyPrefix, string key)
+        => keyPrefix is null ? key : ConfigurationPath.Combine(keyPrefix, key);
 
     /// <summary>
     /// Derives the plaintext key from the secret name: its last <c>/</c>-separated segment.

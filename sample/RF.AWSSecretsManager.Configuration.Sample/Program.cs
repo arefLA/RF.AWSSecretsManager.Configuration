@@ -78,7 +78,8 @@ var configuration = configurationBuilder.Build();
 // { "MySetting": "Some value" } then this will print "Some value".
 // (A plaintext secret has a single key instead: the last part of the secret name,
 // or the key you set with options.PlaintextKey.)
-var mySetting = configuration["MySetting"] ?? "(null)";
+// The second key is the one to read when options.KeyPrefix is set to "Secrets" above.
+var mySetting = configuration["MySetting"] ?? configuration["Secrets:MySetting"] ?? "(null)";
 
 logger.LogInformation("MySetting from configuration: {Value}", mySetting);
 

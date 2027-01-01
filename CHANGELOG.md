@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#19](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/19)).
 
 ### Fixed
-- A broken Unicode character in a JSON secret (outside arrays) now gives a clear "does not contain valid JSON" error
+- A broken `\u` code (outside arrays) or a broken character typed into a JSON secret now gives a clear
+  "does not contain valid JSON" error
   ([#16](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/16)).
 
 ## [1.2.0] - 2026-11-24

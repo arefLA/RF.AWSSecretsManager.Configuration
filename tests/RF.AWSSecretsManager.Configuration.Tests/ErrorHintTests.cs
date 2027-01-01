@@ -30,6 +30,7 @@ public class ErrorHintTests
         { new AmazonServiceException("boom") { StatusCode = HttpStatusCode.BadRequest }, "Check the error code" },
         { new AmazonClientException("no credentials"), "Set the AWS region and credentials" },
         { new HttpRequestException("unreachable"), "network connection to AWS" },
+        { new ObjectDisposedException("client"), "client that stays alive" },
         { new ResourceNotFoundException("boom"), "Check AWSSecretsManagerOptions.SecretName" },
         { new InternalServiceErrorException("boom"), "AWS service status" }
     };
@@ -152,6 +153,27 @@ public class ErrorHintTests
         // Assert
         act.Should().Throw<InvalidOperationException>();
         logger.Messages.Should().ContainSingle().Which.Should().Contain("the AWS text").And.Contain(SecretName);
+    }
+
+    [Fact]
+    public void With_masking_on_the_log_names_the_type_of_the_cause()
+    {
+        // Arrange
+        var failure = new HttpRequestException("outer text", new System.Net.Sockets.SocketException());
+        var client = Substitute.For<IAmazonSecretsManager>();
+        client
+            .GetSecretValueAsync(Arg.Any<GetSecretValueRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<GetSecretValueResponse>(failure));
+        var logger = new TestLogger();
+        var provider = CreateProvider(client, logger);
+
+        // Act
+        var act = () => provider.Load();
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>();
+        logger.Messages.Should().ContainSingle()
+            .Which.Should().Contain("(HttpRequestException, caused by SocketException)").And.NotContain("outer text");
     }
 
     [Fact]

@@ -6,6 +6,8 @@ Install: `dotnet add package RF.AWSSecretsManager.Configuration`
 
 Namespace: `RF.AWSSecretsManager.Configuration`
 
+Note: this file describes the next release. `KeyPrefix` and throwing AWS errors as `InvalidOperationException` are not in the NuGet package yet.
+
 ## Register
 
 ```csharp

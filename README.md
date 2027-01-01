@@ -294,7 +294,7 @@ var configuration = new ConfigurationBuilder()
 
 > **Important:** Secret **values are never logged**, regardless of masking settings. Only the secret name (masked or unmasked) and error details are logged.
 
-With masking enabled, AWS error details in the log are reduced to the error type, the AWS error code, the HTTP status and the request id, because full AWS error messages can contain the secret name. Masking applies to **logs only**: an exception that reaches your own code (for example the startup error) hides the name in its message, but its `InnerException` from AWS may still name the secret.
+With masking enabled, AWS error details in the log are reduced to the error type, the AWS error code, the HTTP status, the request id and the type of the underlying error (whichever exist), because full AWS error messages can contain the secret name. Masking applies to **logs only**: an exception that reaches your own code (for example the startup error) hides the name in its message, but its `InnerException` from AWS may still name the secret.
 
 #### 6. Logging with ILoggerFactory (DI-friendly)
 

@@ -75,6 +75,9 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     internal const string ClientSetupHint =
         $"Set the AWS region and credentials, or set {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.Client)} to a configured client.";
 
+    private const string DisposedClientHint =
+        $"The client was already disposed: set {nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.Client)} to a client that stays alive until the configuration is loaded.";
+
     /// <summary>Logged in place of the AWS error code when the exception carries none.</summary>
     private const string NoErrorCode = "none";
 
@@ -807,12 +810,22 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
             catch (Exception ex)
             {
                 // Not an error response from AWS: for example no credentials, or the network is unreachable.
-                var hint = ex is AmazonClientException ? ClientSetupHint : UnknownErrorHint;
+                var hint = ex switch
+                {
+                    ObjectDisposedException => DisposedClientHint,
+                    AmazonClientException => ClientSetupHint,
+                    _ => UnknownErrorHint
+                };
+
+                // Types only: with masking on, this is all the log says about the cause.
+                var errorType = ex.InnerException is { } inner
+                    ? $"{ex.GetType().Name}, caused by {inner.GetType().Name}"
+                    : ex.GetType().Name;
 
                 _logger?.LogError(
                     LoggableException(ex),
                     "Error ({ExceptionType}) retrieving AWS Secrets Manager secret '{SecretName}'. {Hint}",
-                    ex.GetType().Name,
+                    errorType,
                     _options.GetMaskedSecretName(_secretName),
                     hint);
 

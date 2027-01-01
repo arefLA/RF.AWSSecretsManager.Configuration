@@ -13,8 +13,11 @@ var bootstrapConfig = new ConfigurationBuilder()
     .AddJsonFile("appsettings.json", optional: true)
     .Build();
 
-var secretName = bootstrapConfig["AWSSecretsManager:SecretName"]
-    ?? Environment.GetEnvironmentVariable("AWS_SAMPLE_SECRET_NAME");
+var secretName = bootstrapConfig["AWSSecretsManager:SecretName"];
+if (string.IsNullOrWhiteSpace(secretName))
+{
+    secretName = Environment.GetEnvironmentVariable("AWS_SAMPLE_SECRET_NAME");
+}
 
 if (string.IsNullOrWhiteSpace(secretName))
 {
@@ -56,6 +59,9 @@ using var loggerFactory = LoggerFactory.Create(builder =>
 
 var logger = loggerFactory.CreateLogger("Sample");
 
+// To keep the secret's keys in their own section, set a prefix such as "Secrets".
+string? keyPrefix = null;
+
 // Build configuration with appsettings.json and AWS Secrets Manager.
 // Everything is set on the options. The ILoggerFactory makes the provider log with a dedicated
 // category (DI-friendly). No client is set, so the default AWS SDK client is used.
@@ -67,9 +73,7 @@ var configurationBuilder = new ConfigurationBuilder()
         options.MaskSecretNameInLogs = true;
         options.LoggerFactory = loggerFactory;
         options.LoggerCategoryName = "Sample.AwsSecrets";
-        // To keep the secret's keys in their own section, set a prefix. "MySetting" is then
-        // read with configuration["Secrets:MySetting"].
-        // options.KeyPrefix = "Secrets";
+        options.KeyPrefix = keyPrefix;
     });
 
 var configuration = configurationBuilder.Build();
@@ -78,8 +82,9 @@ var configuration = configurationBuilder.Build();
 // { "MySetting": "Some value" } then this will print "Some value".
 // (A plaintext secret has a single key instead: the last part of the secret name,
 // or the key you set with options.PlaintextKey.)
-// The second key is the one to read when options.KeyPrefix is set to "Secrets" above.
-var mySetting = configuration["MySetting"] ?? configuration["Secrets:MySetting"] ?? "(null)";
+// With a prefix, the key is under that section, for example "Secrets:MySetting".
+var mySettingKey = keyPrefix is null ? "MySetting" : ConfigurationPath.Combine(keyPrefix, "MySetting");
+var mySetting = configuration[mySettingKey] ?? "(null)";
 
 logger.LogInformation("MySetting from configuration: {Value}", mySetting);
 

@@ -200,8 +200,8 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
 
         try
         {
-            using var document = JsonDocument.Parse(secretValue, new JsonDocumentOptions { MaxDepth = MaxJsonDepth });
-            var flattened = JsonFlattener.Flatten(document.RootElement);
+            using var document = ParseJson(secretValue);
+            var flattened = FlattenJson(document.RootElement);
 
             Data = flattened is Dictionary<string, string?> dictionary
                 ? dictionary
@@ -255,6 +255,57 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
             throw new InvalidOperationException(
                 $"AWS Secrets Manager secret '{_options.GetMaskedSecretName(_secretName)}' does not contain valid JSON{position}.{hint}");
         }
+    }
+
+    /// <summary>
+    /// Parses the secret text. A raw unpaired surrogate character makes the parser throw
+    /// <see cref="ArgumentException"/> rather than <see cref="JsonException"/>.
+    /// </summary>
+    private JsonDocument ParseJson(string secretValue)
+    {
+        try
+        {
+            return JsonDocument.Parse(secretValue, new JsonDocumentOptions { MaxDepth = MaxJsonDepth });
+        }
+        catch (ArgumentException)
+        {
+            throw UndecodableJsonText();
+        }
+    }
+
+    /// <summary>
+    /// Flattens the parsed secret. The parser accepts a <c>\u</c> escape for an unpaired surrogate and decodes
+    /// it only when the name or value is read, which is when it throws <see cref="InvalidOperationException"/>.
+    /// </summary>
+    private IDictionary<string, string?> FlattenJson(JsonElement root)
+    {
+        try
+        {
+            return JsonFlattener.Flatten(root);
+        }
+        catch (InvalidOperationException)
+        {
+            throw UndecodableJsonText();
+        }
+    }
+
+    /// <summary>
+    /// Logs and returns the error for a name or value that cannot be decoded. The original exception is neither
+    /// logged nor attached: its message can quote part of the secret value.
+    /// </summary>
+    private InvalidOperationException UndecodableJsonText()
+    {
+        const string problem =
+            "a name or value has an unpaired UTF-16 surrogate (a broken \\u escape). Correct the secret value.";
+        var maskedSecretName = _options.GetMaskedSecretName(_secretName);
+
+        _logger?.LogError(
+            "AWS Secrets Manager secret '{SecretName}' does not contain valid JSON: {Problem}",
+            maskedSecretName,
+            problem);
+
+        return new InvalidOperationException(
+            $"AWS Secrets Manager secret '{maskedSecretName}' does not contain valid JSON: {problem}");
     }
 
     /// <summary>

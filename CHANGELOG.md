@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_(nothing yet)_
+### Fixed
+- A JSON secret with a broken `\u` escape (an unpaired surrogate such as `\ud800`) failed with a
+  low-level error that did not name the secret, was not logged and could show a character of the
+  secret value. It now fails with the "does not contain valid JSON" error and is logged
+  ([#16](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/issues/16)).
 
 ## [1.2.0] - 2026-11-24
 

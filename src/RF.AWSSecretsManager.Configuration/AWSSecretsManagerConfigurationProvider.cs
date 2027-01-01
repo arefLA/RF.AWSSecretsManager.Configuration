@@ -29,7 +29,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         $"{nameof(AWSSecretsManagerOptions)}.{nameof(AWSSecretsManagerOptions.PlaintextKey)}";
 
     /// <summary>
-    /// Appended to every invalid-JSON error. A plaintext value that happens to start with <c>{</c> or <c>[</c>
+    /// Appended to the invalid-JSON error for text the parser rejects. A plaintext value that happens to start with <c>{</c> or <c>[</c>
     /// (a rotated password, for example) ends up in that error, and nothing else would point to the cause.
     /// </summary>
     private const string JsonStartHint =
@@ -269,7 +269,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         }
         catch (ArgumentException)
         {
-            throw UndecodableJsonText();
+            throw UndecodableJsonText("the text has an unpaired UTF-16 surrogate character. Correct the secret value.");
         }
     }
 
@@ -285,18 +285,17 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
         }
         catch (InvalidOperationException)
         {
-            throw UndecodableJsonText();
+            throw UndecodableJsonText(
+                "a name or value has an unpaired UTF-16 surrogate (a broken \\u escape). Correct the secret value.");
         }
     }
 
     /// <summary>
-    /// Logs and returns the error for a name or value that cannot be decoded. The original exception is neither
-    /// logged nor attached: its message can quote part of the secret value.
+    /// Logs and returns the error for text that cannot be decoded. The original exception is neither logged nor
+    /// attached: its message can quote part of the secret value.
     /// </summary>
-    private InvalidOperationException UndecodableJsonText()
+    private InvalidOperationException UndecodableJsonText(string problem)
     {
-        const string problem =
-            "a name or value has an unpaired UTF-16 surrogate (a broken \\u escape). Correct the secret value.";
         var maskedSecretName = _options.GetMaskedSecretName(_secretName);
 
         _logger?.LogError(

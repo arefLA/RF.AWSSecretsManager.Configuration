@@ -11,8 +11,11 @@ public class UndecodableJsonSecretTests
 {
     private const string SecretName = "prod/myapp/settings";
 
-    private const string Problem =
-        "does not contain valid JSON: a name or value has an unpaired UTF-16 surrogate (a broken \\u escape). Correct the secret value.";
+    private const string EscapeProblem =
+        "a name or value has an unpaired UTF-16 surrogate (a broken \\u escape). Correct the secret value.";
+
+    private const string RawCharacterProblem =
+        "the text has an unpaired UTF-16 surrogate character. Correct the secret value.";
 
     private static AWSSecretsManagerConfigurationProvider CreateProvider(
         string secretString,
@@ -35,20 +38,23 @@ public class UndecodableJsonSecretTests
         return new AWSSecretsManagerConfigurationProvider(source);
     }
 
-    public static TheoryData<string> UndecodableSecrets => new()
+    public static TheoryData<string, string> UndecodableSecrets => new()
     {
-        """{"a":"\ud800"}""",
-        """{"a":"\udc00"}""",
-        """{"a":"\ud800\u005A"}""",
-        """{"\udc00":"x"}""",
-        """{"outer":{"a":"\ud800"}}""",
-        "{\"a\":\"" + '\ud800' + "\"}"
+        { """{"a":"\ud800"}""", EscapeProblem },
+        { """{"a":"\udc00"}""", EscapeProblem },
+        { """{"a":"\ud800\u005A"}""", EscapeProblem },
+        { """{"\udc00":"x"}""", EscapeProblem },
+        { """{"outer":{"a":"\ud800"}}""", EscapeProblem },
+        { "{\"a\":\"" + '\ud800' + "\"}", RawCharacterProblem },
+        { "{\"a\":[\"" + '\ud800' + "\"],\"b\":\"1\"}", RawCharacterProblem }
     };
 
     // Not serialized: a raw unpaired surrogate does not survive the test runner's serialization.
     [Theory]
     [MemberData(nameof(UndecodableSecrets), DisableDiscoveryEnumeration = true)]
-    public void Undecodable_text_fails_with_a_logged_error_that_shows_no_secret_text(string secretString)
+    public void Undecodable_text_fails_with_a_logged_error_that_shows_no_secret_text(
+        string secretString,
+        string problem)
     {
         // Arrange
         var logger = new TestLogger();
@@ -59,9 +65,10 @@ public class UndecodableJsonSecretTests
 
         // Assert - the exact texts, so nothing from the secret or the .NET message can be in them
         var exception = act.Should().Throw<InvalidOperationException>().Which;
-        exception.Message.Should().Be($"AWS Secrets Manager secret '{SecretName}' {Problem}");
+        var expected = $"AWS Secrets Manager secret '{SecretName}' does not contain valid JSON: {problem}";
+        exception.Message.Should().Be(expected);
         exception.InnerException.Should().BeNull();
-        logger.Entries.Should().Equal((LogLevel.Error, $"AWS Secrets Manager secret '{SecretName}' {Problem}"));
+        logger.Entries.Should().Equal((LogLevel.Error, expected));
     }
 
     [Fact]

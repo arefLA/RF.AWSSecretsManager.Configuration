@@ -150,7 +150,7 @@ public sealed class AWSSecretsManagerConfigurationProvider : ConfigurationProvid
     /// </code>
     /// </example>
     /// <exception cref="InvalidOperationException">
-    /// The secret cannot be loaded. The message says how to fix it; an AWS error is the inner exception.
+    /// The secret cannot be loaded. The message says how to fix it; an AWS or network error is the inner exception.
     /// </exception>
     public override void Load()
     {

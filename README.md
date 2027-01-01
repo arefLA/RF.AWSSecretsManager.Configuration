@@ -437,7 +437,7 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 - Register: `builder.Configuration.AddAWSSecretsManager("my/secret/name");`
 - All settings: `AddAWSSecretsManager(options => { options.SecretName = "..."; })`.
 - Read values from `IConfiguration` or bind them with `IOptions`. A JSON key `{"A":{"B":"1"}}` is `A:B`.
-- Common mistakes: no AWS region or credentials; missing `secretsmanager:GetSecretValue` permission; expecting JSON arrays or automatic reload (neither is supported); catching AWS exception types instead of `InvalidOperationException`.
+- Common mistakes: no AWS region or credentials; missing `secretsmanager:GetSecretValue` permission; expecting JSON arrays or automatic reload (neither is supported); catching AWS or network exception types instead of `InvalidOperationException`.
 - More: [llms.txt](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/blob/main/llms.txt)
 
 ### Sample App

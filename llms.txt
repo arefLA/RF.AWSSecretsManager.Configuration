@@ -38,7 +38,7 @@ builder.Configuration.AddAWSSecretsManager(options =>
 - A secret starting with `{` or `[` is read as JSON and flattened with `:`. Anything else is one plaintext value.
 - JSON arrays are ignored. There is no automatic reload.
 - The app needs an AWS region, credentials and the `secretsmanager:GetSecretValue` permission.
-- Load errors are `InvalidOperationException`; an AWS error is its `InnerException`.
+- Load errors are `InvalidOperationException`; the original AWS or network exception is its `InnerException`.
 
 ## Links
 

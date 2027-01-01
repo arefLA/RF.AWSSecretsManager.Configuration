@@ -67,6 +67,9 @@ var configurationBuilder = new ConfigurationBuilder()
         options.MaskSecretNameInLogs = true;
         options.LoggerFactory = loggerFactory;
         options.LoggerCategoryName = "Sample.AwsSecrets";
+        // To keep the secret's keys in their own section, set a prefix. "MySetting" is then
+        // read with configuration["Secrets:MySetting"].
+        // options.KeyPrefix = "Secrets";
     });
 
 var configuration = configurationBuilder.Build();

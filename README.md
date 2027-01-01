@@ -80,7 +80,7 @@ var configuration = new ConfigurationBuilder()
 var connectionString = configuration.GetConnectionString("Default");
 ```
 
-Set `PlaintextKey` as well when you load two plaintext secrets whose names end in the same word (for example `a/password` and `b/password`); otherwise both use the key `password` and the one added later wins.
+Set `PlaintextKey` as well when you load two plaintext secrets whose names end in the same word (for example `a/password` and `b/password`); otherwise both use the key `password` and the one added later wins. A different [`KeyPrefix`](#key-prefix) for each also keeps them apart.
 
 > **Important: a value that starts with `{` or `[` is always read as JSON, even when `PlaintextKey` is set.**
 >
@@ -151,8 +151,28 @@ var configuration = new ConfigurationBuilder()
 | `LoggerCategoryName` | Category for that logger. Default: `RF.AWSSecretsManager.Configuration`. |
 | `MaskSecretNameInLogs` | Hide most of the secret name in logs. Default: `false`. |
 | `PlaintextKey` | Key for a plaintext secret. Default: the last part of the secret name. |
+| `KeyPrefix` | Section to place every key from the secret under. Default: none. See [Key prefix](#key-prefix). |
 
 The other overloads shown below are shortcuts that set the same options from their parameters. When an overload also takes a `configure` delegate, the delegate runs last, so a value it sets replaces the matching parameter.
+
+##### Key prefix
+
+Set `KeyPrefix` to keep a secret's keys in their own section, so they do not override keys from `appsettings.json` or another secret:
+
+```csharp
+var configuration = new ConfigurationBuilder()
+    .AddAWSSecretsManager(options =>
+    {
+        options.SecretName = "my/app/settings";
+        options.KeyPrefix = "Secrets";
+    })
+    .Build();
+
+// The secret {"Database":{"Password":"..."}} is read with this key.
+var password = configuration["Secrets:Database:Password"];
+```
+
+The prefix is a section name, so `Secrets` and `Secrets:` mean the same. It can be nested (`App:Secrets`) and also applies to plaintext secrets. A prefix with an empty part, such as `A::B`, fails startup.
 
 #### 3. Custom `IAmazonSecretsManager` client
 
@@ -387,10 +407,10 @@ Adjust the resource ARN to your own secret:
   - The secret does not exist (`ResourceNotFoundException`).
   - The secret is empty, contains only whitespace, or is a binary secret.
   - The secret starts with `{` or `[` but is not valid JSON. The message gives the line and byte position of the problem, except for an unpaired surrogate: a broken `\u` escape (such as `\ud800`) in a name or value outside arrays, or such a character typed directly anywhere in the text. It never includes any part of the secret.
-  - `PlaintextKey` has an empty `:` segment (for example `A::B`).
+  - `PlaintextKey` or `KeyPrefix` has an empty `:` segment (for example `A::B`).
 - A secret that starts with `{` or `[` is read as JSON; anything else is loaded as **one plaintext key** (see [Secret Formats](#secret-formats)).
 - Arrays in the JSON are **ignored**, not projected into configuration keys.
-- Keys are loaded **as-is**, with no prefixing.
+- Keys are loaded **as-is**, unless `KeyPrefix` is set.
 - Transient AWS errors (throttling, timeouts, 5xx, `InternalServiceErrorException`) are retried with **exponential backoff**:
   - `MaxRetries = 3`, `BaseDelayMs = 1000` → delays of 1000 ms, 2000 ms between attempts.
   - Each failed attempt is logged as a warning, and an error is logged when all attempts have failed.
@@ -414,7 +434,6 @@ Planned future enhancements:
 - **Optional mode**: allow startup to succeed when the secret is missing.
 - **Polling / refresh support**: periodic reload with `IChangeToken` integration.
 - **Array support**: project arrays as `Key:0`, `Key:1`, etc.
-- **Prefix/scoping options**: load secrets under a configurable prefix (e.g. `Secrets:`).
 - **Multiple secrets support**: merge multiple secrets and/or match by name patterns.
 - **Caching controls / TTL**: fine-grained control over how long secrets are cached.
 - **Binary secrets support**: handle `SecretBinary` with configurable decoding.

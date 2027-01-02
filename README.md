@@ -491,7 +491,7 @@ var password = builder.Configuration["db-password"];
 
 #### Does it reload a secret after it changes?
 
-No. The secret is read when the configuration is loaded. Restart the app to pick up a new value.
+Not on its own. To pick up a new value, restart the app or call `Reload()` on the configuration (with `builder.Configuration`: `((IConfigurationRoot)builder.Configuration).Reload()`).
 
 ### For AI assistants
 

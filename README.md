@@ -16,7 +16,7 @@ Using the .NET CLI:
 dotnet add package RF.AWSSecretsManager.Configuration
 ```
 
-`KeyPrefix` and throwing AWS errors as `InvalidOperationException` need version 2.0.0 or later. Until 2.0.0 is on NuGet, the newest version is 1.2.0, which has neither.
+`KeyPrefix` and throwing AWS errors as `InvalidOperationException` need version 2.0.0 or later.
 
 **Supported target frameworks:** `net8.0` and `net10.0`.
 

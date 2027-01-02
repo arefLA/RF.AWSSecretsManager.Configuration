@@ -493,6 +493,10 @@ var password = builder.Configuration["db-password"];
 
 Not on its own. To pick up a new value, restart the app or call `Reload()` on the configuration (with `builder.Configuration`: `((IConfigurationRoot)builder.Configuration).Reload()`).
 
+After `Reload()`, `IConfiguration`, `IOptionsSnapshot<T>` and `IOptionsMonitor<T>` see the new value. `IOptions<T>` keeps the old one until the app restarts.
+
+`Reload()` throws `InvalidOperationException` if the secret cannot be loaded, for example when AWS cannot be reached. That secret then keeps its old values.
+
 ### For AI assistants
 
 - Install: `dotnet add package RF.AWSSecretsManager.Configuration`. Namespace: `RF.AWSSecretsManager.Configuration`.

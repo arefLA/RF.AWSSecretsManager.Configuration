@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `catch (InvalidOperationException ex) when (ex.InnerException is AmazonSecretsManagerException aws)`.
 - Every error message and error log entry says how to fix the problem.
 - Every public member has a code example in its documentation.
+- The NuGet package has an icon and a new description.
 
 ### Added
 - `KeyPrefix` option to put every key from a secret under one section, such as `Secrets:`

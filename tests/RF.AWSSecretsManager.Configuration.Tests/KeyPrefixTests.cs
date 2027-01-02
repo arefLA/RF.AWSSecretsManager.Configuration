@@ -141,6 +141,20 @@ public class KeyPrefixTests
     }
 
     [Fact]
+    public void Same_key_in_two_secrets_without_a_prefix_takes_the_value_added_later()
+    {
+        // Act
+        var configuration = new ConfigurationBuilder()
+            .AddAWSSecretsManager("first", ClientReturning("""{"Key":"1","OnlyFirst":"a"}"""))
+            .AddAWSSecretsManager("second", ClientReturning("""{"Key":"2"}"""))
+            .Build();
+
+        // Assert
+        configuration["Key"].Should().Be("2");
+        configuration["OnlyFirst"].Should().Be("a");
+    }
+
+    [Fact]
     public void Reloading_does_not_add_the_prefix_twice()
     {
         // Arrange

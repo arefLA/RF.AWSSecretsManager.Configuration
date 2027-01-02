@@ -180,7 +180,7 @@ var password = configuration["Secrets:Database:Password"];
 
 The prefix is a section name, so `Secrets` and `Secrets:` mean the same. It can be nested (`App:Secrets`) and also applies to plaintext secrets. A prefix with an empty part, such as `A::B`, fails startup.
 
-##### Load two or more secrets
+#### 3. Load two or more secrets
 
 Call `AddAWSSecretsManager` once for each secret:
 
@@ -192,7 +192,7 @@ builder.Configuration
 
 If both secrets have the same key, the one added later wins. To keep them apart, give each its own [`KeyPrefix`](#key-prefix). Every secret is required.
 
-#### 3. Custom `IAmazonSecretsManager` client
+#### 4. Custom `IAmazonSecretsManager` client
 
 If you want full control over credentials, region, HTTP pipeline, or to reuse an existing client:
 
@@ -251,7 +251,7 @@ var config = new ConfigurationBuilder()
 
 Credentials always use the default AWS SDK chain (environment variables, shared credentials file, IAM role, etc.). In ASP.NET Core with DI, register `IAmazonSecretsManager` (e.g. create the client from your config as above and register it as a singleton) and pass the resolved client into `AddAWSSecretsManager`. A future version may add an overload that accepts `AWSOptions` and creates the client inside the package (see Roadmap).
 
-#### 4. Logger overload
+#### 5. Logger overload
 
 You can pass an `ILogger` to receive information and error logs (secret values are never logged):
 
@@ -269,7 +269,7 @@ var configuration = new ConfigurationBuilder()
     .Build();
 ```
 
-#### 5. Masking secret name in logs
+#### 6. Masking secret name in logs
 
 To prevent the raw secret name from appearing in logs, enable masking via `AWSSecretsManagerOptions`:
 
@@ -314,7 +314,7 @@ var configuration = new ConfigurationBuilder()
 
 With masking enabled, AWS error details in the log are reduced to the error type, the AWS error code, the HTTP status, the request id and the type of the underlying error (whichever exist), because full AWS error messages can contain the secret name. Masking applies to **logs only**: an exception that reaches your own code (for example the startup error) hides the name in its message, but its `InnerException` from AWS may still name the secret.
 
-#### 6. Logging with ILoggerFactory (DI-friendly)
+#### 7. Logging with ILoggerFactory (DI-friendly)
 
 When you have an `ILoggerFactory` (e.g. from the host or `IServiceProvider`), use the overload that accepts it and an optional category name. This fits well with dependency injection and ensures log messages use a consistent category.
 
@@ -338,7 +338,7 @@ var configuration = new ConfigurationBuilder()
     .Build();
 ```
 
-#### 7. Dependency injection (Generic Host / WebApplicationBuilder)
+#### 8. Dependency injection (Generic Host / WebApplicationBuilder)
 
 You can wire AWS Secrets Manager configuration so that the **client** and/or **logger** come from the service provider. Build configuration in two steps: first add sources that don’t need DI (e.g. JSON files), then add the secret source using services.
 
@@ -389,7 +389,7 @@ var host = Host.CreateDefaultBuilder(args)
     .Build();
 ```
 
-To use a logger from the host once the app is running, the provider loads at startup and does not re-read the secret on its own; logging from the provider uses whatever logger you passed at configuration-build time. For DI-integrated logging at startup, build a `LoggerFactory` (or get one from a minimal service provider) and pass it into `AddAWSSecretsManager` as shown in Option A.
+The provider loads at startup and does not re-read the secret on its own, so it logs with the logger you passed when the configuration was built. To see its messages at startup, build a `LoggerFactory` (or get one from a minimal service provider) and pass it into `AddAWSSecretsManager` as shown in Option A.
 
 ### Security Notes
 
@@ -482,7 +482,7 @@ builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection("Da
 
 #### How do I read a plaintext secret?
 
-The same way. Its key is the last part of the secret name:
+Add it like any other secret. Its key is the last part of the secret name:
 
 ```csharp
 builder.Configuration.AddAWSSecretsManager("prod/myapp/db-password");
@@ -493,7 +493,7 @@ var password = builder.Configuration["db-password"];
 
 Not on its own. To pick up a new value, restart the app or call `Reload()` on the configuration (with `builder.Configuration`: `((IConfigurationRoot)builder.Configuration).Reload()`).
 
-After `Reload()`, `IConfiguration`, `IOptionsSnapshot<T>` and `IOptionsMonitor<T>` see the new value. `IOptions<T>` keeps the old one until the app restarts.
+After `Reload()`, `IConfiguration`, `IOptionsSnapshot<T>` and `IOptionsMonitor<T>` see the new value. `IOptions<T>` keeps a value it has already read until the app restarts.
 
 `Reload()` throws `InvalidOperationException` if the secret cannot be loaded, for example when AWS cannot be reached. That secret then keeps its old values. With several secrets, the ones added after it are not reloaded, and `IOptionsMonitor<T>` is not told about the ones that were.
 

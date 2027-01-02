@@ -389,7 +389,7 @@ var host = Host.CreateDefaultBuilder(args)
     .Build();
 ```
 
-To use a logger from the host once the app is running, the provider loads at startup and does not re-read the secret; logging from the provider uses whatever logger you passed at configuration-build time. For DI-integrated logging at startup, build a `LoggerFactory` (or get one from a minimal service provider) and pass it into `AddAWSSecretsManager` as shown in Option A.
+To use a logger from the host once the app is running, the provider loads at startup and does not re-read the secret on its own; logging from the provider uses whatever logger you passed at configuration-build time. For DI-integrated logging at startup, build a `LoggerFactory` (or get one from a minimal service provider) and pass it into `AddAWSSecretsManager` as shown in Option A.
 
 ### Security Notes
 
@@ -495,7 +495,7 @@ Not on its own. To pick up a new value, restart the app or call `Reload()` on th
 
 After `Reload()`, `IConfiguration`, `IOptionsSnapshot<T>` and `IOptionsMonitor<T>` see the new value. `IOptions<T>` keeps the old one until the app restarts.
 
-`Reload()` throws `InvalidOperationException` if the secret cannot be loaded, for example when AWS cannot be reached. That secret then keeps its old values.
+`Reload()` throws `InvalidOperationException` if the secret cannot be loaded, for example when AWS cannot be reached. That secret then keeps its old values. With several secrets, the ones added after it are not reloaded, and `IOptionsMonitor<T>` is not told about the ones that were.
 
 ### For AI assistants
 

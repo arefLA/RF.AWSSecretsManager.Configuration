@@ -1,6 +1,6 @@
 # RF.AWSSecretsManager.Configuration
 
-> A .NET configuration provider that loads AWS Secrets Manager secrets (JSON or plaintext) into `IConfiguration`, for `net8.0` and `net10.0`.
+> AWS Secrets Manager configuration provider for .NET 8 and .NET 10: loads JSON or plaintext secrets into `IConfiguration` and `IOptions` in ASP.NET Core and other .NET apps.
 
 Install: `dotnet add package RF.AWSSecretsManager.Configuration`
 
@@ -40,6 +40,14 @@ builder.Configuration.AddAWSSecretsManager(options =>
     options.SecretName = "prod/myapp/db-password";
     options.PlaintextKey = "ConnectionStrings:Default";
 });
+```
+
+## Two secrets
+
+```csharp
+builder.Configuration
+    .AddAWSSecretsManager("prod/myapp/settings")
+    .AddAWSSecretsManager("prod/shared/settings"); // wins when a key is in both
 ```
 
 ## Rules

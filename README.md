@@ -1,15 +1,19 @@
 ## RF.AWSSecretsManager.Configuration
 
-**RF.AWSSecretsManager.Configuration** is a small, production-ready NuGet package that adds **AWS Secrets Manager** as an `IConfiguration` source for .NET applications.
+[![NuGet](https://img.shields.io/nuget/v/RF.AWSSecretsManager.Configuration)](https://www.nuget.org/packages/RF.AWSSecretsManager.Configuration)
+[![Downloads](https://img.shields.io/nuget/dt/RF.AWSSecretsManager.Configuration)](https://www.nuget.org/packages/RF.AWSSecretsManager.Configuration)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/arefLA/RF.AWSSecretsManager.Configuration/blob/main/LICENSE)
 
-It loads a secret from AWS Secrets Manager and exposes it as standard configuration key/value pairs. The secret can be a JSON object (nested objects are flattened) or a single plaintext value such as a password or an API key.
+**RF.AWSSecretsManager.Configuration** is an AWS Secrets Manager configuration provider for .NET 8 and .NET 10: it loads JSON or plaintext secrets into `IConfiguration` and `IOptions` in ASP.NET Core and other .NET apps.
+
+A JSON secret becomes configuration keys (nested objects are flattened). A plaintext secret, such as a password or an API key, becomes a single key.
 
 ### Install
 
 Using the .NET CLI:
 
 ```bash
-dotnet add package RF.AWSSecretsManager.Configuration --version 2.0.0
+dotnet add package RF.AWSSecretsManager.Configuration
 ```
 
 `KeyPrefix` and throwing AWS errors as `InvalidOperationException` need version 2.0.0 or later. Until 2.0.0 is on NuGet, the newest version is 1.2.0, which has neither.
@@ -175,6 +179,18 @@ var password = configuration["Secrets:Database:Password"];
 ```
 
 The prefix is a section name, so `Secrets` and `Secrets:` mean the same. It can be nested (`App:Secrets`) and also applies to plaintext secrets. A prefix with an empty part, such as `A::B`, fails startup.
+
+##### Load two or more secrets
+
+Call `AddAWSSecretsManager` once for each secret:
+
+```csharp
+builder.Configuration
+    .AddAWSSecretsManager("prod/myapp/settings")
+    .AddAWSSecretsManager("prod/shared/settings");
+```
+
+If both secrets have the same key, the one added later wins. To keep them apart, give each its own [`KeyPrefix`](#key-prefix). Every secret is required.
 
 #### 3. Custom `IAmazonSecretsManager` client
 
@@ -421,6 +437,7 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
 
   ```csharp
   using Amazon.SecretsManager;
+  using RF.AWSSecretsManager.Configuration;
 
   try
   {
@@ -433,6 +450,48 @@ Adjust the resource ARN to your own secret. A secret encrypted with your own (cu
   }
   ```
 - Secret values are never logged.
+
+### When to use it, and when not
+
+Use it when you want to load secrets you know by name into `IConfiguration` at startup, including plaintext secrets, with no reload to manage.
+
+Use something else when:
+
+- **You need secrets to reload while the app runs, or want to discover secrets instead of naming them.** [Kralizek's provider](https://github.com/Kralizek/AWSSecretsManagerConfigurationExtensions) documents both.
+- **Your settings live in Parameter Store.** [AWS's Systems Manager provider](https://github.com/aws/aws-dotnet-extensions-configuration) loads them, and can read secrets through Parameter Store references.
+- **You need one value now and then, or binary secrets.** Call the AWS SDK directly.
+
+### FAQ
+
+#### How do I load AWS Secrets Manager secrets into IConfiguration in ASP.NET Core?
+
+```csharp
+using RF.AWSSecretsManager.Configuration;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddAWSSecretsManager("prod/myapp/settings");
+```
+
+#### How do I use AWS Secrets Manager with IOptions?
+
+Add the secret as above, then bind a section. A secret such as `{"Database":{"Password":"..."}}` fills `DatabaseOptions.Password`:
+
+```csharp
+builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection("Database"));
+```
+
+#### How do I read a plaintext secret?
+
+The same way. Its key is the last part of the secret name:
+
+```csharp
+builder.Configuration.AddAWSSecretsManager("prod/myapp/db-password");
+var password = builder.Configuration["db-password"];
+```
+
+#### Does it reload a secret after it changes?
+
+No. The secret is read when the configuration is loaded. Restart the app to pick up a new value.
 
 ### For AI assistants
 
@@ -460,7 +519,7 @@ Planned future enhancements:
 - **Optional mode**: allow startup to succeed when the secret is missing.
 - **Polling / refresh support**: periodic reload with `IChangeToken` integration.
 - **Array support**: project arrays as `Key:0`, `Key:1`, etc.
-- **Multiple secrets support**: merge multiple secrets and/or match by name patterns.
+- **Multiple secrets support**: load several secrets in one call and/or match them by name patterns.
 - **Caching controls / TTL**: fine-grained control over how long secrets are cached.
 - **Binary secrets support**: handle `SecretBinary` with configurable decoding.
 - **KMS / rotation friendly patterns**: better integration with rotation, health checks, and metrics.

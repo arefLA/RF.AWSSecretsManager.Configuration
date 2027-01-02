@@ -46,8 +46,8 @@ builder.Configuration.AddAWSSecretsManager(options =>
 
 ```csharp
 builder.Configuration
-    .AddAWSSecretsManager("prod/myapp/settings")
-    .AddAWSSecretsManager("prod/shared/settings"); // wins when a key is in both
+    .AddAWSSecretsManager("prod/shared/settings")
+    .AddAWSSecretsManager("prod/myapp/settings"); // wins when a key is in both
 ```
 
 ## Rules

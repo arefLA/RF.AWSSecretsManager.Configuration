@@ -186,8 +186,8 @@ Call `AddAWSSecretsManager` once for each secret:
 
 ```csharp
 builder.Configuration
-    .AddAWSSecretsManager("prod/myapp/settings")
-    .AddAWSSecretsManager("prod/shared/settings");
+    .AddAWSSecretsManager("prod/shared/settings")
+    .AddAWSSecretsManager("prod/myapp/settings");
 ```
 
 If both secrets have the same key, the one added later wins. To keep them apart, give each its own [`KeyPrefix`](#key-prefix). Every secret is required.

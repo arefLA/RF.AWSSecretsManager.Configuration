@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-02
+
 ### Changed
 - **Breaking:** AWS and network errors are now thrown as `InvalidOperationException`, with the original error
   as `InnerException`. Change `catch (AmazonSecretsManagerException ex)` to
@@ -128,7 +130,8 @@ Initial release. Adds **AWS Secrets Manager** as an `IConfiguration` source for 
 - Secret is required; missing secret or invalid/binary JSON fails startup with `InvalidOperationException`.
 - JSON arrays are intentionally ignored; keys are loaded as-is with no prefix.
 
-[Unreleased]: https://github.com/arefLA/RF.AWSSecretsManager.Configuration/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/arefLA/RF.AWSSecretsManager.Configuration/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/arefLA/RF.AWSSecretsManager.Configuration/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/arefLA/RF.AWSSecretsManager.Configuration/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/arefLA/RF.AWSSecretsManager.Configuration/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/arefLA/RF.AWSSecretsManager.Configuration/releases/tag/v1.0.0
